@@ -1,0 +1,4 @@
+/target/
+/.local/
+/legacy-viewer.exe
+__pycache__/
