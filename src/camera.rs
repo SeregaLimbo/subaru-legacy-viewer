@@ -1,6 +1,8 @@
 use crate::{stand::Stand, vehicle::HALF};
 use bevy::{
+    core_pipeline::{bloom::Bloom, fxaa::Fxaa},
     input::mouse::{MouseMotion, MouseScrollUnit, MouseWheel},
+    pbr::ScreenSpaceAmbientOcclusion,
     prelude::*,
 };
 
@@ -25,15 +27,35 @@ impl Default for Orbit {
     }
 }
 
+pub fn projection() -> Projection {
+    Projection::Perspective(PerspectiveProjection {
+        fov: FOV,
+        near: 0.025,
+        ..default()
+    })
+}
+
 pub fn setup(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
-        bevy::render::camera::Exposure { ev100: 9.9 },
-        Projection::Perspective(PerspectiveProjection {
-            fov: FOV,
-            near: 0.025,
+        IsDefaultUiCamera,
+        bevy::render::view::RenderLayers::default().with(1),
+        Camera {
+            hdr: true,
             ..default()
-        }),
+        },
+        Msaa::Off,
+        Fxaa::default(),
+        ScreenSpaceAmbientOcclusion {
+            constant_object_thickness: 0.13,
+            ..default()
+        },
+        Bloom {
+            intensity: 0.075,
+            ..Bloom::OLD_SCHOOL
+        },
+        bevy::render::camera::Exposure { ev100: 9.9 },
+        projection(),
         Orbit::default(),
     ));
     commands
@@ -42,20 +64,38 @@ pub fn setup(mut commands: Commands) {
                 position_type: PositionType::Absolute,
                 left: Val::Px(18.),
                 bottom: Val::Px(16.),
-                padding: UiRect::axes(Val::Px(15.), Val::Px(10.)),
+                padding: UiRect::axes(Val::Px(13.), Val::Px(9.)),
+                max_width: Val::Percent(94.),
                 ..default()
             },
             BackgroundColor(Color::srgba(0.015, 0.025, 0.04, 0.83)),
             BorderRadius::all(Val::Px(6.)),
         ))
         .with_child((
-            Text::new("Click hood  Open / Close     F  Engine     LMB  Orbit     RMB  Pan     Wheel  Zoom     Space  Spin     R  Reset"),
+            Text::new("LMB Orbit    RMB Pan    Wheel Zoom    Space Spin    R Reset\nClick Hood   F Engine   L Lights      N Night       H Hide"),
             TextFont {
                 font_size: 14.,
                 ..default()
             },
             TextColor(Color::srgb(0.83, 0.9, 0.97)),
         ));
+}
+
+pub fn photo(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut ui: Query<&mut Node, Without<Parent>>,
+    mut hidden: Local<bool>,
+) {
+    if keys.just_pressed(KeyCode::KeyH) {
+        *hidden = !*hidden;
+        for mut node in &mut ui {
+            node.display = if *hidden {
+                Display::None
+            } else {
+                Display::Flex
+            };
+        }
+    }
 }
 
 impl Orbit {

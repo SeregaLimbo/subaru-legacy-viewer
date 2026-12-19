@@ -16,7 +16,7 @@ pub fn drive(
     mut motion: EventWriter<MouseMotion>,
     mut wheel: EventWriter<MouseWheel>,
     window: Single<Entity, With<Window>>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, With<crate::camera::Orbit>>,
     stand: Single<(&Stand, &Transform)>,
     mut exit: EventWriter<AppExit>,
     vehicle: Query<&Children, With<SceneRoot>>,

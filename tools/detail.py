@@ -210,6 +210,14 @@ def refine(d,buf,offset,finish,names):
         return (x+cos(k*pi/4)*f,-2.479,.633+z+sin(k*pi/4)*f*.56)
     for k in range(8): triangle(chrome,center,star(k),star(k+1))
  flush('Grille inserts')
+ import wheels
+ wheels.refine_wheels(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
+ import optics
+ optics.refine_optics(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
+ import cabin
+ cabin.refine_cabin(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
+ import panels
+ panels.refine_panels(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
  bay.build(box,quad,triangle,flush,batches)
  hood=next(n for n,v in enumerate(d['nodes']) if v['name']=='Hood')
  liner=d['nodes'][1]['children'].pop()

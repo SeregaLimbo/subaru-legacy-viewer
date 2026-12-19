@@ -116,7 +116,7 @@ pub fn animate(
                 tr.translation = Vec3::new(
                     0.78 * ease((t - 0.31) / 0.38),
                     -0.25 * ease(t / 0.32) + 0.59 * ease((t - 0.53) / 0.25),
-                    0.53 * ease(t / 0.35) - 1.1179 * ease((t - 0.66) / 0.34),
+                    0.53 * ease(t / 0.35) - (0.53 + 0.6205 + 0.0254) * ease((t - 0.66) / 0.34),
                 );
             }
             Part::Leads => {

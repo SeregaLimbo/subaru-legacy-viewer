@@ -13,7 +13,7 @@ pub fn run(
     mut mouse: ResMut<ButtonInput<MouseButton>>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut window: Single<&mut Window>,
-    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camera: Single<(&Camera, &GlobalTransform), With<crate::camera::Orbit>>,
     mut hood: ResMut<Hood>,
     parts: Query<(&Part, &GlobalTransform)>,
     state: Res<Service>,
@@ -41,7 +41,7 @@ pub fn run(
         31 | 140 => keys.press(KeyCode::KeyF),
         32 | 141 => keys.release(KeyCode::KeyF),
         37..=42 | 144..=148 | 196..=201 => {
-            window.set_cursor_position(Some(point(Part::Battery, 0.79)));
+            window.set_cursor_position(Some(point(Part::Battery, 0.76)));
             if n == 40 {
                 assert!(state.hover == Some(Part::Battery));
                 shot("battery-hover");
@@ -67,7 +67,7 @@ pub fn run(
         }
         83 => shot("battery-empty"),
         86..=91 => {
-            window.set_cursor_position(Some(point(Part::Tray, 0.667)));
+            window.set_cursor_position(Some(point(Part::Tray, 0.62)));
             if n == 89 {
                 assert!(state.hover == Some(Part::Tray));
                 shot("battery-tray");

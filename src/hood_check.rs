@@ -11,7 +11,7 @@ pub fn run(
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut window: Single<&mut Window>,
     panel: Query<&GlobalTransform, With<Hinge>>,
-    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camera: Single<(&Camera, &GlobalTransform), With<crate::camera::Orbit>>,
     hood: Res<Hood>,
     mut exit: EventWriter<AppExit>,
 ) {
@@ -69,7 +69,7 @@ pub fn run(
 pub fn view(
     mut n: Local<u32>,
     _panel: Query<&Hinge>,
-    mut camera: Single<&mut Transform, With<Camera3d>>,
+    mut camera: Single<&mut Transform, With<crate::camera::Orbit>>,
 ) {
     if _panel.is_empty() {
         return;

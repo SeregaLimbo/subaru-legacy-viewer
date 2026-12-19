@@ -11,7 +11,7 @@ def offset(a):
 
 assert d['asset']['extras']['title']=='Subaru Legacy B4 2003-2009'
 del d['extensionsRequired'],d['extensionsUsed']
-d['asset']['extras']['changes']='Metallic roughness conversion, new colors, alignment and stray triangle removal'
+d['asset']['extras']['changes']='Metallic roughness conversion, paint and alignment, repaired geometry, split hood, engine bay and battery, reshaped tires, wheel trim, grilles, optics, badges and glass details'
 # The source is Z-up. Retain the root rotation and original child hierarchy.
 s=.90
 node=d['nodes'][0]
@@ -61,7 +61,7 @@ finish([20],'b7bdc3',.64,.315)
 finish([22],'dbdfe3')
 finish([23],'808080',.26,.59,texture=0)
 finish([24],'ffffff',texture=1)
-finish([25],'173965',.48,.175)
+finish([25],'1a3868',.58,.255)
 finish([26],'ffffff',0,.82,texture=3)
 finish([27,28,31,32,35],'acb6be',.67,.19)
 

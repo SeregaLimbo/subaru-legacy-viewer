@@ -6,7 +6,7 @@ use crate::{
 use bevy::{input::mouse::MouseMotion, prelude::*};
 pub fn click(
     window: Single<&Window>,
-    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    camera: Single<(&Camera, &GlobalTransform), With<crate::camera::Orbit>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut motion: EventReader<MouseMotion>,
     mut pending: Local<Option<(Vec2, f32)>>,

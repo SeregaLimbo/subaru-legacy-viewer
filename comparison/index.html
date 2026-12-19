@@ -1,29 +1,109 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Subaru Legacy B4 · Сравнение</title>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subaru Legacy B4 · Студия</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;padding:3vw;max-width:1380px;background:#101419;color:#eef3fb;font:16px/1.5 system-ui}h1{font-size:clamp(24px,4vw,48px);letter-spacing:-.04em;margin:0}p{color:#acbacb}section{position:relative;overflow:hidden;border-radius:10px}img{width:100%;display:block}#old{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}i{position:absolute;left:50%;inset-block:0;width:2px;background:#fff}input{width:100%;accent-color:#91caff;cursor:ew-resize}label{display:flex;gap:15px;align-items:center;margin-top:8px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}a{color:inherit;text-decoration:none}a img{border-radius:8px;margin-bottom:6px}small{color:#99bbd9;letter-spacing:.14em}
+*{box-sizing:border-box}
+body{max-width:1390px;margin:0 auto;background:#0e1218;color:#edf4fd;padding:3vw;font:16px/1.48 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+small{font-size:12px;color:#99c9ef;letter-spacing:.2em}
+h1,h2{letter-spacing:-.04em;margin:0}
+h1{font-size:clamp(28px,4vw,48px)}
+h2{font-size:clamp(21px,3vw,29px);margin:38px 0 16px}
+p,footer{color:#a7b6c8;margin:16px 0 22px}
+footer{padding-top:28px}
+button{color:#b4c6db;background:#17212d;border:1px solid #2e4157;padding:10px 16px;border-radius:20px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#c3e3ff;border-color:#c3e3ff;color:#101920}
+section{position:relative;overflow:hidden;border-radius:12px}
+img{display:block;width:100%;aspect-ratio:8/5;background:#18202a}
+#old{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+i{position:absolute;left:50%;inset-block:0;width:2px;background:#d9ecff}
+label{display:flex;align-items:center;gap:18px;margin:12px 0 4px;color:#c3e3ff}
+input{width:100%;cursor:ew-resize;accent-color:#c3e3ff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:22px 16px}
+a{color:inherit;text-underline-offset:4px}
+.grid a{display:block;text-decoration:none}
+.grid img{border-radius:8px;margin-bottom:6px}
+a:hover,a:focus-visible{color:#a1d2ff}
 </style>
-<small>BEVY &nbsp; / &nbsp; BL5</small>
-<h1>Subaru Legacy B4</h1>
-<p>Передвиньте ползунок, чтобы сравнить кадры с одной камеры. Слева исходный вид, справа обновлённый.</p>
-<section><img src="after.png" alt="После"><img id="old" src="before.png" alt="До"><i></i></section>
-<label>До<input type="range" min="0" max="100" value="50" aria-label="Граница сравнения">После</label>
-<h2>Аккумулятор</h2><main id="battery"></main><h2>Под капотом</h2><main id="engine"></main><h2>Детали</h2><main id="details"></main>
-<h2>Оборот стенда</h2><main id="angles"></main>
+</head>
+<body>
+<header>
+  <div><small>BEVY &nbsp; / &nbsp; BL5</small><h1>Subaru Legacy B4</h1></div>
+  <div>
+    <button id="versions" aria-pressed="true">До и после</button>
+    <button id="light" aria-pressed="false">День и ночь</button>
+  </div>
+</header>
+<section>
+  <img id="new" src="../preview.png" alt="Новая студия">
+  <img id="old" src="studio/previous.png" alt="Предыдущая версия">
+  <i></i>
+</section>
+<label><span id="left">До</span>
+  <input type="range" min="0" max="100" value="50" aria-label="Граница сравнения">
+  <span id="right">После</span>
+</label>
+<p>Передвиньте ползунок для сравнения. Кадры сняты с одной камеры в приложении. Нажмите на миниатюру, чтобы открыть снимок в полном размере.</p>
+<h2>Новая детализация</h2><div class="grid" id="latest"></div>
+<h2>Свет в гараже</h2><div class="grid" id="lamps"></div>
+<h2>Крупный план</h2><div class="grid" id="details"></div>
+<h2>Оборот стенда</h2><div class="grid" id="angles"></div>
+<h2>Под капотом</h2><div class="grid" id="engine"></div>
+<h2>Аккумулятор</h2><div class="grid" id="battery"></div>
+<footer><a href="archive.html">Галерея предыдущей версии</a></footer>
 <script>
-document.querySelector('input').oninput=e=>{
- const x=e.target.value;
- document.querySelector('#old').style.clipPath='inset(0 '+(100-x)+'% 0 0)';
- document.querySelector('i').style.left=x+'%';
-};
-function card(parent,file,title){
- const a=document.createElement('a'),img=document.createElement('img');
- a.href=img.src=file+'.png';img.alt=title;img.loading='lazy';
- a.append(img,title);document.querySelector(parent).append(a);
+const find = id => document.getElementById(id);
+const slider = document.querySelector('input');
+function split(){
+  find('old').style.clipPath = 'inset(0 ' + (100 - slider.value) + '% 0 0)';
+  document.querySelector('i').style.left = slider.value + '%';
 }
-for(const [file,title] of Object.entries({hover:'Наведение',empty:'Снятие',tray:'Установка с площадки',out:'Выбор снятого аккумулятора'}))card('#battery','battery-'+file,title);
-for(const [file,title] of Object.entries({partial:'Подъём капота',raised:'Открытый капот',inside:'Обшивка и упоры',bay:'Ракурс F',motor:'Оппозитный двигатель',closed:'После закрытия'}))card('#engine',file,title);
-for(const [file,title] of Object.entries({lamp:'Фара',leftlamp:'Противоположная фара',glass:'Лобовое стекло',wheel:'Переднее колесо',other:'Колесо с другой стороны',side:'Боковые стёкла',low:'Контакт со стендом'}))card('#details',file,title);
-for(let i=0;i<=120;i+=15)card('#angles','turn'+i,i*3+'°');
-</script></html>
+slider.oninput = split;
+function compare(night){
+  find('light').setAttribute('aria-pressed', night);
+  find('versions').setAttribute('aria-pressed', !night);
+  find('left').textContent = find('old').alt = night ? 'День' : 'До';
+  find('right').textContent = find('new').alt = night ? 'Ночь' : 'После';
+  find('old').src = night ? '../preview.png' : 'studio/previous.png';
+  find('new').src = night ? 'studio/night.jpg' : '../preview.png';
+}
+find('light').onclick = () => compare(true);
+find('versions').onclick = () => compare(false);
+function gallery(id, entries){
+  for(const [file,title] of Object.entries(entries)){
+    const a = document.createElement('a'), img = document.createElement('img');
+    img.loading = 'lazy';
+    img.alt = title;
+    a.href = img.src = 'studio/' + file + '.jpg';
+    a.append(img, title);
+    find(id).append(a);
+  }
+}
+gallery('latest', {polish:'Отражение на стенде', cabin:'Руль и обивка салона', 'engine-detail':'Детали двигателя'});
+gallery('lamps', {
+  'lamps-on':'Ближний свет днём', night:'Вечерний свет',
+  'night-rear':'Задние габариты', 'light-pools':'Световые пятна на полу',
+  'night-lamp':'Линза ближнего света', taillight:'Рассеиватель заднего фонаря'
+});
+gallery('details', {
+  'new-lamp':'Проектор и отражатель',
+  leftlamp:'Противоположная фара', windshield:'Лобовое стекло',
+  'new-wheel':'Шина и тормозной диск', other:'Колесо с другой стороны',
+  'rear-glass':'Нити обогрева заднего стекла', side:'Боковые стёкла', low:'Контакт со стендом'
+});
+for(let i = 0; i <= 120; i += 15) gallery('angles', {['turn' + i]:i * 3 + '°'});
+gallery('engine', {
+  partial:'Подъём капота', raised:'Открытый капот', inside:'Обшивка и упоры',
+  bay:'Ракурс F', motor:'Оппозитный двигатель', closed:'После закрытия'
+});
+gallery('battery', {
+  'battery-hover':'Подсветка', 'battery-lift':'Подъём', 'battery-empty':'Пустая площадка',
+  'battery-tray':'Выбор площадки', 'battery-out':'Выбор снятого аккумулятора',
+  'battery-installed':'После установки'
+});
+</script>
+</body>
+</html>

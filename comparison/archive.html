@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subaru Legacy B4 · Сравнение</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:3vw;max-width:1380px;background:#101419;color:#eef3fb;font:16px/1.5 system-ui}h1{font-size:clamp(24px,4vw,48px);letter-spacing:-.04em;margin:0}p{color:#acbacb}section{position:relative;overflow:hidden;border-radius:10px}img{width:100%;display:block}#old{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}i{position:absolute;left:50%;inset-block:0;width:2px;background:#fff}input{width:100%;accent-color:#91caff;cursor:ew-resize}label{display:flex;gap:15px;align-items:center;margin-top:8px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}a{color:inherit;text-decoration:none}a img{border-radius:8px;margin-bottom:6px}small{color:#99bbd9;letter-spacing:.14em}
+</style>
+<small>BEVY &nbsp; / &nbsp; BL5</small>
+<h1>Subaru Legacy B4</h1>
+<p>Передвиньте ползунок, чтобы сравнить кадры с одной камеры. Слева исходный вид, справа обновлённый.</p>
+<section><img src="after.png" alt="После"><img id="old" src="before.png" alt="До"><i></i></section>
+<label>До<input type="range" min="0" max="100" value="50" aria-label="Граница сравнения">После</label>
+<h2>Аккумулятор</h2><main id="battery"></main><h2>Под капотом</h2><main id="engine"></main><h2>Детали</h2><main id="details"></main>
+<h2>Оборот стенда</h2><main id="angles"></main>
+<script>
+document.querySelector('input').oninput=e=>{
+ const x=e.target.value;
+ document.querySelector('#old').style.clipPath='inset(0 '+(100-x)+'% 0 0)';
+ document.querySelector('i').style.left=x+'%';
+};
+function card(parent,file,title){
+ const a=document.createElement('a'),img=document.createElement('img');
+ a.href=img.src=file+'.png';img.alt=title;img.loading='lazy';
+ a.append(img,title);document.querySelector(parent).append(a);
+}
+for(const [file,title] of Object.entries({hover:'Наведение',empty:'Снятие',tray:'Установка с площадки',out:'Выбор снятого аккумулятора'}))card('#battery','battery-'+file,title);
+for(const [file,title] of Object.entries({partial:'Подъём капота',raised:'Открытый капот',inside:'Обшивка и упоры',bay:'Ракурс F',motor:'Оппозитный двигатель',closed:'После закрытия'}))card('#engine',file,title);
+for(const [file,title] of Object.entries({lamp:'Фара',leftlamp:'Противоположная фара',glass:'Лобовое стекло',wheel:'Переднее колесо',other:'Колесо с другой стороны',side:'Боковые стёкла',low:'Контакт со стендом'}))card('#details',file,title);
+for(let i=0;i<=120;i+=15)card('#angles','turn'+i,i*3+'°');
+</script></html>
