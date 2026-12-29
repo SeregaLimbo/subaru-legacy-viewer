@@ -4,6 +4,50 @@ use bevy::{
     render::view::screenshot::{Screenshot, save_to_disk},
 };
 
+// Matched studio angles for inspecting the highlights over both wheel openings.
+pub fn panel_shots(
+    mut commands: Commands,
+    mut frame: Local<usize>,
+    mut hud: Query<&mut Node, Without<Parent>>,
+    mut camera: Single<&mut Transform, With<crate::camera::Orbit>>,
+    mut exit: EventWriter<AppExit>,
+) {
+    let views = [
+        ("wheel", [1.86, 0.48, 1.65], [0.76, 0.32, 1.335]),
+        ("wheel-hub", [1.33, 0.42, 1.47], [0.82, 0.318, 1.338]),
+        ("wheel-rear", [-1.76, 0.54, -0.75], [-0.76, 0.36, -1.335]),
+        ("wheel-shoulder", [1.17, 0.79, 1.84], [0.80, 0.51, 1.49]),
+        ("rear-seat", [0.02, 1.10, -0.37], [0., 0.48, -1.02]),
+        ("front-arch", [1.84, 0.79, 1.94], [0.83, 0.54, 1.36]),
+        ("rear-arch", [1.83, 0.75, -1.99], [0.83, 0.56, -1.34]),
+        ("front-corner", [1.43, 0.69, 2.85], [0.64, 0.45, 1.98]),
+        ("rear-corner", [1.46, 0.84, -2.94], [0.63, 0.50, -2.12]),
+        ("front-wing", [-1.76, 0.84, 0.67], [-0.81, 0.58, 1.39]),
+        ("rear-wing", [-1.84, 0.96, -0.75], [-0.79, 0.62, -1.48]),
+        ("front-cover", [-0.55, 0.65, 3.94], [0., 0.45, 2.10]),
+        ("rear-cover", [0.55, 0.70, -3.99], [0., 0.46, -2.11]),
+    ];
+    *frame += 1;
+    for mut node in &mut hud {
+        node.display = Display::None;
+    }
+    match *frame {
+        n if n >= 36 => {
+            if let Some((name, eye, target)) = views.get((n - 36) / 9) {
+                **camera = Transform::from_translation(Vec3::from(*eye))
+                    .looking_at(Vec3::from(*target), Vec3::Y);
+                if (n - 36) % 9 == 6 {
+                    commands.spawn(Screenshot::primary_window())
+                        .observe(save_to_disk(format!("target/panel-{name}.png")));
+                }
+            } else if n > 36 + views.len() * 9 + 12 {
+                exit.send(AppExit::Success);
+            }
+        }
+        _ => {}
+    }
+}
+
 // Keep the lens, exposure and car placement fixed for the day/night comparison.
 pub fn studio_shots(
     mut commands: Commands,

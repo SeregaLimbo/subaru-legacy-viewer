@@ -6,7 +6,9 @@ pub struct Beam(f32);
 
 #[derive(Resource, Default)]
 pub struct Lights {
-    enabled: bool,
+    signals: Vec<Handle<StandardMaterial>>,
+    pub(crate) flashing: bool,
+    pub(crate) enabled: bool,
     strength: f32,
     lenses: Vec<(Handle<StandardMaterial>, LinearRgba)>,
 }
@@ -73,6 +75,16 @@ pub fn finishes(
     mut lights: ResMut<Lights>,
 ) {
     for (name, handle) in &added {
+        if matches!(
+            name.0.as_str(),
+            "Indicator amber"
+                | "Optics | amber flutes"
+                | "Mirrors | clear ribbed indicator"
+
+        ) && !lights.signals.contains(&handle.0)
+        {
+            lights.signals.push(handle.0.clone());
+        }
         let emission = match name.0.as_str() {
             "Low beam lens" => LinearRgba::rgb(20., 18.5, 15.7),
             "Tail lamp lens" => LinearRgba::rgb(4.5, 0.013, 0.004),
@@ -85,6 +97,7 @@ pub fn finishes(
 }
 
 pub fn update(
+    cabin: Res<crate::cockpit::Cabin>,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     mut lights: ResMut<Lights>,
@@ -95,6 +108,19 @@ pub fn update(
 ) {
     if keys.just_pressed(KeyCode::KeyL) && !lights.lenses.is_empty() {
         lights.enabled = !lights.enabled;
+    }
+    let pulse = cabin.blink(&time);
+    if lights.flashing != pulse || !added.is_empty() {
+        for handle in &lights.signals {
+            if let Some(material) = materials.get_mut(handle) {
+                material.emissive = if pulse {
+                    LinearRgba::rgb(18., 4.1, 0.06)
+                } else {
+                    LinearRgba::BLACK
+                };
+            }
+        }
+        lights.flashing = pulse;
     }
     let goal = if lights.enabled { 1. } else { 0. };
     if lights.strength == goal && added.is_empty() {

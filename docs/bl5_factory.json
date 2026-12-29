@@ -1,0 +1,66 @@
+{
+  "scope": "catalog_target",
+  "model": "Subaru Legacy B4 2.0GT",
+  "market": "JDM",
+  "body": "sedan",
+  "steering": "RHD",
+  "revision": "A",
+  "catalog": "2003-05",
+  "type": "TA-BL5",
+  "applied_model": "BL5A4BD",
+  "option_code": "LM",
+  "registry_option_code": "LMH",
+  "project_selection": {
+    "paint": "35J",
+    "paint_name": "Regal Blue Pearl",
+    "trim": "D20",
+    "individual_chassis_verified": false
+  },
+  "engine": {
+    "code": "EJ20Y DTAJE",
+    "displacement_cc": 1994,
+    "bore_mm": 92,
+    "stroke_mm": 75,
+    "compression_ratio": 9.5,
+    "power_kw": 206,
+    "power_rpm": 6400,
+    "torque_nm": 343,
+    "torque_rpm": 2400
+  },
+  "transmission": {
+    "type": "5MT",
+    "code": "TY757VBAAB",
+    "drive": "AWD",
+    "ratios": [3.166, 1.882, 1.296, 0.972, 0.738],
+    "reverse": 3.333,
+    "final_drive": 4.111
+  },
+  "dimensions_mm": {
+    "length": 4635, "width": 1730, "height": 1425,
+    "wheelbase": 2670, "track_front": 1495, "track_rear": 1490,
+    "clearance": 150, "cabin_height_with_sunroof": 1100
+  },
+  "tires": "215/45R17",
+  "base_mass_kg": 1410,
+  "calculated_mass_kg": 1450,
+  "standard": ["hid_low_beam", "automatic_climate", "momo", "driver_power_8_way", "bilstein", "rear_viscous_lsd"],
+  "clear_view": ["rear_fog", "heated_mirrors", "front_wiper_deicer", "rear_wiper"],
+  "packages_5mt": {
+    "QG": ["clear_view", "privacy_glass", "premium_audio"],
+    "JG": ["clear_view", "privacy_glass", "mcintosh"],
+    "QH": ["clear_view", "privacy_glass", "premium_audio", "dvd_nav"],
+    "JH": ["clear_view", "privacy_glass", "mcintosh", "dvd_nav"],
+    "QI": ["clear_view", "privacy_glass", "premium_audio", "sunroof"],
+    "JI": ["clear_view", "privacy_glass", "mcintosh", "sunroof"],
+    "LG": ["clear_view", "privacy_glass", "mcintosh", "heated_leather"],
+    "LH": ["clear_view", "privacy_glass", "mcintosh", "dvd_nav", "heated_leather"],
+    "LM": ["clear_view", "privacy_glass", "mcintosh", "dvd_nav", "sunroof", "side_and_curtain_srs", "heated_leather"]
+  },
+  "excluded": ["vdc", "cruise_control", "at_shift_switches", "spec_b_pedals", "hdd_nav"],
+  "sources": {
+    "catalog": "https://legacy.japanclassic.ru/gcsb/subaru/subaru-tech-specs/pdf/200305_leg_b4.pdf",
+    "catalog_sha256": "4fcba393ecd7ef45f10047d51f5fd437f84f837fb835a89f2e897cfa7bfa3c50",
+    "codes": "https://legacypic.uk/car/specs.php?id=773",
+    "registry": "https://legacypic.uk/car/chassislist.php?id=773"
+  }
+}

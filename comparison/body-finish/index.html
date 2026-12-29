@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subaru Legacy B4 · Сравнение кузова</title>
+<style>
+*{box-sizing:border-box}body{background:#0e151f;color:#eef3f8;font:16px system-ui;margin:0 auto;padding:2vw;max-width:1740px}
+header,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:16px}h1{font-size:clamp(18px,2vw,28px);font-weight:550;margin:.25em 0}
+button{color:inherit;background:#253142;border:1px solid #455469;padding:.55em 1em;border-radius:20px;cursor:pointer}
+button[aria-pressed=true]{color:#102030;background:#b9dafc}
+main{position:relative;overflow:hidden;background:#050609;--cut:50%;border-radius:8px;cursor:ew-resize;touch-action:pan-y}
+img{display:block;width:100%;user-select:none;pointer-events:none}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+main:after{content:'';position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#d9ecff;box-shadow:0 0 7px #000}
+footer{padding:18px 0}input{flex:1;accent-color:#b9dafc;cursor:pointer}p{color:#afc2d5;margin:0}
+</style>
+<header><h1>Legacy B4 · BL5 2.0 GT</h1><nav aria-label="Ракурс"></nav></header>
+<main><img id="fresh" src="polish.png" alt="Обновлённый кузов"><img id="old" src="../body-s913/polish.png" alt="Предыдущий кузов"></main>
+<footer>До<input type="range" min="0" max="100" value="50" aria-label="Граница сравнения">После</footer>
+<p>Перетащите границу по кадру или сдвиньте ползунок. Слева прежняя версия, справа обновлённая.</p>
+<script>
+const main=document.querySelector('main'),slider=document.querySelector('input');
+slider.oninput=()=>main.style.setProperty('--cut',slider.value+'%');
+function drag(e){const r=main.getBoundingClientRect();slider.value=100*(e.clientX-r.left)/r.width;slider.oninput()}
+main.onpointerdown=e=>{main.setPointerCapture(e.pointerId);drag(e)};
+main.onpointermove=e=>{if(main.hasPointerCapture(e.pointerId))drag(e)};
+for(const [id,title] of Object.entries({'polish':'Общий вид','door-closed':'Профиль','new-lamp':'Крыло','taillight':'Корма','door-left':'Двери'})){
+ const b=document.createElement('button');b.textContent=title;b.setAttribute('aria-pressed',id==='polish');
+ b.onclick=()=>{document.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ document.querySelector('#fresh').src=id+'.png';document.querySelector('#old').src='../body-s913/'+id+'.png'};
+ document.querySelector('nav').append(b)
+}
+</script></html>

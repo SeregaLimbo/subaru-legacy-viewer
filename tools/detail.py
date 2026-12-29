@@ -15,7 +15,7 @@ def refine(d,buf,offset,finish,names):
  barrel=material('Inner rim','41454c',.55,.46)
  sidewall=material('Sidewall','202125',0,.78)
  rotor=material('Turned steel','878783',.65,.42)
- caliper=material('Cast caliper','b3aa99',.25,.48)
+
  seal=material('Seal','111315',0,.67)
  graphite=material('Satin graphite','303337',.24,.46)
  lens=material('Projector glass','152738',.48,.065)
@@ -67,6 +67,11 @@ def refine(d,buf,offset,finish,names):
      coords=list(zip(*(pts[k] for t in tris for k in t)))
      yield tris,tuple(map(min,coords))+tuple(map(max,coords)),pts
 
+ import chassis
+ chassis.strip(d,parts,data)
+ # Preserve stationary jambs and pillar trim before changing the index streams.
+ body_vertices = {i:{k for j,(tris,_,_) in enumerate(parts(i)) if j==island for t in tris for k in t}
+                  for i,island in ((19,0),(29,1))}
  # Relax noisy normals on continuous painted panels without crossing sharp folds.
  for i in (29,30):
     p=d['meshes'][i]['primitives'][0]
@@ -108,10 +113,12 @@ def refine(d,buf,offset,finish,names):
         if i==25:
             # Retain the radiator scoop and fluid tanks, replace the solid cover
             # and the untextured battery with separate assemblies.
-            if j in (0,16,23,24,55):continue
-            if j in (1,18,26,38,48,58,70,71,72):mat=graphite
-            if j in (54,17,53):mat=bay.tank
-            if j==25:mat=bay.yellow
+            if j in (0,16,23,24,25,48,54,55):continue
+            if j in (1,18,26,38,58,70,71,72):mat=graphite
+            if j in (17,53):mat=bay.tank
+        if i==14 and j in (6,5,4,3):
+            node('Window/'+str((6,5,4,3).index(j)),[dict(p,indices=data([k for t in tris for k in t],True))])
+            continue
         if i==14 and j==0:mat=windshield
         if i==16 and Y< -1.9:mat=cover
         if i==18 and j in (8,9):mat=seal
@@ -153,7 +160,7 @@ def refine(d,buf,offset,finish,names):
 
  def box(m,c,size):
     pts=[tuple(v+r*(.5 if k&(1<<i) else -.5) for i,(v,r) in enumerate(zip(c,size))) for k in range(8)]
-    for face in [(0,1,3,2),(4,6,7,5),(0,4,5,1),(3,7,6,2),(1,5,7,3),(0,2,6,4)]:
+    for face in [(0,2,3,1),(4,5,7,6),(0,1,5,4),(3,2,6,7),(1,3,7,5),(0,4,6,2)]:
         quad(m,*(pts[k] for k in face))
 
  def ring(m,point,profile,start=0,end=2*pi,n=64):
@@ -165,25 +172,21 @@ def refine(d,buf,offset,finish,names):
  def flush(name):
     primitives=[]
     for mat,pairs in batches.items():
-        vs,ns=zip(*pairs)
-        primitives.append(dict(material=mat,attributes=dict(POSITION=data(vs),NORMAL=data(ns)),indices=data(list(range(len(vs))),True)))
+        # Share identical corners while preserving sharp edges and seams.
+        unique={}
+        indices=[unique.setdefault(pair,len(unique)) for pair in pairs]
+        vs,ns=zip(*unique)
+        primitives.append(dict(material=mat,attributes=dict(POSITION=data(vs),NORMAL=data(ns)),indices=data(indices,True)))
     node(name,primitives)
     batches.clear()
 
  for sign in (-1,1):
     for cy in (-1.45,1.51):
         def wheel(x,r,t):return (sign*x,cy+r*cos(t),.337+r*sin(t))
-        ring(rotor,wheel,[(.864,.072),(.864,.188),(.85,.188)])
-        for r in (.105,.138,.152,.173,.181):
-            ring(barrel,wheel,[(.865,r),(.865,r+.0012)])
-        ring(barrel,wheel,[(.873,0),(.873,.081),(.866,.086)])
-        ring(caliper,wheel,[(.831,.205),(.876,.205),(.889,.192),(.889,.128),(.876,.12),(.834,.12)],-.43,.43,18)
-        ring(graphite,wheel,[(.89,.157),(.89,.165)],-.30,.30,14)
-        ring(chrome,wheel,[(.947,.257),(.948,.261),(.946,.265)])
+        ring(chrome,wheel,[(.942,.255),(.943,.256),(.942,.258)],n=240)
         for r in (.286,.295,.324):
             ring(sidewall,wheel,[(.949,r),(.950,r+.002),(.949,r+.004)])
-        # Matte wheelhouse liner, behind the tread.
-        ring(seal,wheel,[(.66,.319),(.66,.394),(.90,.394)],-.32,pi+.32)
+        # Wheelhouse pressings and liners are fitted separately in unibody.py.
         flush('Brake and liner %s %s'%(sign,cy))
 
     def lamp(depth,r,t):return (sign*(.673+r*cos(t)),-depth,.675+r*sin(t))
@@ -215,12 +218,93 @@ def refine(d,buf,offset,finish,names):
  import optics
  optics.refine_optics(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
  import cabin
+ cabin.right_hand_drive(d,buf,offset,parts)
+ # Split complete driver islands before surface remapping changes the index streams.
+ for idx,islands in [(12,(57,58)),(19,(6,13,15,18)),(21,(1,3))]:
+    primitive,=d['meshes'][idx]['primitives']
+    seat,rest=[],[]
+    for i,(tris,bounds,pts) in enumerate(parts(idx)):
+        (seat if i in islands else rest).extend(k for t in tris for k in t)
+    assert seat and rest
+    node('Seat/'+str(idx),[dict(primitive,indices=data(seat,True))])
+    primitive['indices']=data(rest,True)
  cabin.refine_cabin(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
+ import cockpit
+ cockpit.build(d,material,box,quad,triangle,ring,flush)
  import panels
  panels.refine_panels(d,buf,offset,material,box,quad,triangle,ring,flush,batches)
+ import doors
+ doors.build(body_vertices,d,buf,offset,data,node,material,box,quad,triangle,ring,flush)
+ import trunk
+ trunk.build(d,buf,offset,data,node,material,box,quad,triangle,ring,flush)
+ import scoop
+ scoop.cut(d,buf,offset,data)
  bay.build(box,quad,triangle,flush,batches)
  hood=next(n for n,v in enumerate(d['nodes']) if v['name']=='Hood')
  liner=d['nodes'][1]['children'].pop()
  assert d['nodes'][liner]['name']=='Hood lining'
- d['nodes'][hood]['children']=[liner]
+ duct=d['nodes'][1]['children'].pop()
+ assert d['nodes'][duct]['name']=='GT hood scoop'
+ d['nodes'][hood]['children']=[liner,duct]
+ # Keep the power unit and body separate for the engine inspection mode.
+ from ej import assemble, Model
+ model=Model(d,buf)
+ import brakes
+ gear=chassis.build(d,material,quad,triangle,ring,flush,batches)
+ brakes.wheels(model,gear)
+ chassis.organize(d,gear)
+ from ej_cooling import radiator
+ radiator(model,model.node(0,'EJ.Radiator',(0,-2.208,.49),scale=(1/900,)*3))
+ d['nodes'][1]['name']='BL5.Body'
+ motor=model.node(0,'EJ.Assembly',(0,-1.69,.497),scale=(1/900,)*3)
+ assemble(model,motor)
+ # Original bay additions are in donor coordinates. Preserve their world
+ # position after reparenting to the moving, millimetre-scale assembly.
+ dress=model.node(motor,'EJ.Dressing',(0,1521,-447.3),scale=(900,)*3)
+ attached=[]
+ for k in d['nodes'][1]['children']:
+    label=d['nodes'][k]['name']
+    if label.startswith(('GT | ','Drive | ')) and label!='GT | Air cleaner and inlet':
+        attached.append(k)
+ d['nodes'][dress]['children']=attached
+ d['nodes'][1]['children']=[k for k in d['nodes'][1]['children'] if k not in attached]
+ import unibody
+ # The Sculta exporter appends its own materials directly to the document.
+ names.extend(m['name'] for m in d['materials'][len(names):])
+ unibody.build(d,buf,offset,material,quad,triangle,ring,flush,batches)
+ import shutlines,body_fit,panel_sections
+ shutlines.fit(d,buf,offset)
+ body_fit.fit(d,buf,offset)
+ shutlines.rear_fit(d,buf,offset)
+ panel_sections.fit(d,buf,offset)
+ # Recess the LH inner apron beside the battery. Preserve the exterior lip
+ # and all split copies of each corner in the donor stamping.
+ pos=d['accessors'][d['meshes'][29]['primitives'][0]['attributes']['POSITION']]
+ bends={(612,-2042,789):(.682,-2.085),(602,-2045,389):(.682,-2.085),
+        (543,-1837,663):(.543,-1.795,.576),(742,-1837,663):(.742,-1.795,.576),
+        (508,-1834,654):(.508,-1.795,.576),(469,-1826,633):(.469,-1.795,.576),
+        (463,-1822,621):(.463,-1.795,.576)}
+ found=set()
+ for i in range(pos['count']):
+    at=offset(pos)+12*i
+    key=tuple(round(q*1000) for q in struct.unpack_from('<3f',buf,at))
+    if key in bends:
+        struct.pack_into('<%df'%len(bends[key]),buf,at,*bends[key])
+        found.add(key)
+ assert found==set(bends),found
+ optics.finish_lenses(d,buf,offset,material,quad,triangle,ring,flush)
+ # Keep the four brake assemblies independent of their removable wheels.
+ import alloy
+ alloy.build(material,quad,triangle,ring,batches)
+ flush('Wheel | cast five spoke')
+ part=d['nodes'][1]['children'].pop()
+ assert part==len(d['nodes'])-1
+ d['nodes'].pop()
+ d['meshes'][27]=d['meshes'].pop()
+ d['nodes'][1]['children'].remove(29)
+ for i,wheel in enumerate([n for n in d['nodes'] if n['name'].endswith(' tire and cap')]):
+    child=29 if not i else len(d['nodes'])
+    if i:d['nodes'].append({})
+    d['nodes'][child]=dict(name='Wheel | alloy '+wheel['name'].split(' tire')[0],mesh=27)
+    wheel.setdefault('children',[]).append(child)
  d['buffers'][0]['byteLength']=len(buf)

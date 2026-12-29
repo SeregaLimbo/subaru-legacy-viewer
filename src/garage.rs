@@ -20,6 +20,14 @@ pub fn setup(
     mut decks: ResMut<Assets<reflection::Deck>>,
     mirror: Res<reflection::Reflection>,
 ) {
+    commands.spawn((
+        crate::lift::Backdrop, NotShadowCaster, Visibility::Hidden,
+        Mesh3d(meshes.add(Cuboid::new(21.,7.,21.))),
+        MeshMaterial3d(materials.add(StandardMaterial{
+            base_color:Color::srgb(0.165,0.189,0.225),unlit:true,cull_mode:Some(bevy::render::render_resource::Face::Front),..default()
+        })),
+        Transform::from_xyz(0.,5.35,0.),
+    ));
     let finish_tile = Finish::new(&mut images);
     let floor = materials.add(finish_tile.material(
         Color::srgb(0.235, 0.258, 0.29),
@@ -148,7 +156,11 @@ pub fn setup(
                 ));
             }
             crate::studio::contact(p, &mut images, &mut meshes, &mut materials);
-            lamps::spawn(p);
+            p.spawn((crate::lift::Car,Transform::default(),Visibility::default())).with_children(|car|{
+                lamps::spawn(car);
+                crate::cockpit::lights(car);
+                crate::hood::inspection_lights(car);
+            });
             vehicle::load(p, &server);
         });
 

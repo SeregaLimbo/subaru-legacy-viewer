@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.89"
 
 [dependencies]
-bevy = { version = "=0.15.3", default-features = false, features = ["bevy_mesh_picking_backend","bevy_winit","bevy_gltf","bevy_ui","default_font","multi_threaded","png","tonemapping_luts","jpeg"] }
+bevy = { version = "=0.15.3", default-features = false, features = ["bevy_mesh_picking_backend","bevy_winit","bevy_gltf","bevy_ui","default_font","multi_threaded","png","tonemapping_luts","jpeg","bevy_audio","wav"] }
 
 [profile.dev]
 debug = 0

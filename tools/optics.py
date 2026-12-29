@@ -129,7 +129,8 @@ def refine_optics(d, buf, offset, material, box, quad, triangle, ring, flush, ba
     for face in faces(16):
         if min(p[1] for p in face) > 2.2:
             if .86 < sum(p[2] for p in face)/3 < .93:
-                refractive_ribs(face, 2, .0075, .00072, clear, -1)
+                signal = sum(abs(p[0]) for p in face)/3 > .695
+                refractive_ribs(face, 2, .0075, .00072, amber if signal else clear, -1)
     flush('Prismatic lens ribs')
 
     for side in (-1, 1):
@@ -235,3 +236,102 @@ def refine_optics(d, buf, offset, material, box, quad, triangle, ring, flush, ba
                 u,v = (e-b)*.074/length, (a-c)*.055/length
                 quad(plate,point(a-u,b-v),point(a+u,b+v),point(c+u,e+v),point(c-u,e-v))
     flush('Rear badge and display plate')
+
+
+def finish_lenses(d,buf,offset,material,quad,triangle,ring,flush):
+    """Build the lens returns from the actual fitted polycarbonate perimeter."""
+    from collections import Counter,defaultdict
+    from engine import add,sub,scale,unit,cross
+    rubber=material('Optics | bonded black edge','121419',.04,.55)
+    dark=material('Optics | inner retainer','3a3b40',.39,.26)
+    bright=material('Optics | machined rim','caced2',.84,.17)
+    garnet=material('Optics | garnet prisms','ac0715',.26,.19)
+    crystal=material('Optics | clear facet','bec7ce',.38,.14,.48)
+    names={m['name']:i for i,m in enumerate(d['materials'])}
+    for p in d['meshes'][16]['primitives']:
+        start=offset(d['accessors'][p['attributes']['POSITION']])
+        idx=d['accessors'][p['indices']]
+        def point(i):
+            return struct.unpack_from('<3f',buf,start+12*i)
+        faces=list(struct.iter_unpack('<3I',buf[offset(idx):offset(idx)+idx['count']*4]))
+        edges=Counter(tuple(sorted((a,b))) for tri in faces for a,b in zip(tri,tri[1:]+tri[:1]))
+        adj=defaultdict(list)
+        for (a,b),count in edges.items():
+            if count==1:
+                adj[a].append(b)
+                adj[b].append(a)
+        seen=set()
+        for root in sorted(adj):
+            x,y,z=point(root)
+            if root in seen or abs(y)<1.9 or z<.5:continue
+            loop=[root]
+            while True:
+                i=loop[-1]
+                seen.add(i)
+                nxt=next((k for k in adj[i] if k not in seen),None)
+                if nxt is None:break
+                loop.append(nxt)
+            assert root in adj[loop[-1]]
+            s=1 if x>0 else -1
+            rear=y>0
+            pts=[point(i) for i in loop]
+            centre=scale(tuple(map(sum,zip(*pts))),1/len(pts))
+            rows=[]
+            for j,q in enumerate(pts):
+                tangent=unit(sub(pts[(j+1)%len(pts)],pts[j-1]))
+                normal=unit((s*(.55 if rear else .48),1 if rear else -1,.16))
+                inside=unit(cross(normal,tangent))
+                if sum(a*b for a,b in zip(inside,sub(centre,q)))<0:inside=scale(inside,-1)
+                rows.append([add(q,add(scale(normal,h*.001),scale(inside,w*.001)))
+                             for w,h in [(0,-14),(0,-1),(.8,.3),(2.6,.45),(3.3,0),(4,-2),(5,-9)]])
+            for a,b in zip(rows,rows[1:]+rows[:1]):
+                for j,m in enumerate((dark,rubber,rubber,dark,bright,dark)):
+                    quad(m,a[j],a[j+1],b[j+1],b[j])
+            if not rear:
+                # Stepped projector collar with interrupted radial knurling.
+                def mount(depth,r,t):
+                    return s*(.673+r*cos(t)),-depth,.675+r*sin(t)
+                ring(dark,mount,[(2.195,.060),(2.201,.059),(2.205,.057)],n=72)
+                ring(bright,mount,[(2.205,.057),(2.206,.056)],n=72)
+                for j in range(60):
+                    t=tau*j/60
+                    ring(bright,mount,[(2.205,.055),(2.206,.0535)],t,t+.031,n=1)
+            else:
+                # Unwrap the curved tail lens on an oblique plane. Intersect
+                # each prism corner independently so cells wrap around the wing.
+                def uv(q):return .8*s*q[0]-.6*q[1],q[2]
+                surfaces=[]
+                for tri in faces:
+                    if tri[0] not in loop and not (point(tri[0])[1]>2 and point(tri[0])[0]*s>0):
+                        continue
+                    a,b,c=map(point,tri)
+                    u,v=uv(a)
+                    du,dv=uv(sub(b,a))
+                    eu,ev=uv(sub(c,a))
+                    det=du*ev-dv*eu
+                    if abs(det)>1e-10:surfaces.append((u,v,du,dv,eu,ev,det,a,sub(b,a),sub(c,a)))
+                def sample(x,z,depth):
+                    for u,v,du,dv,eu,ev,det,a,b,c in surfaces:
+                        f=((x-u)*ev-(z-v)*eu)/det
+                        g=((z-v)*du-(x-u)*dv)/det
+                        if f>=0 and g>=0 and f+g<=1:
+                            return add(add(a,add(scale(b,f),scale(c,g))),(-s*.6*depth,-.8*depth,0))
+                for band in range(33):
+                    z=.768+band*.0088
+                    if .835<z<.938:continue
+                    for col in range(47):
+                        u=-1.05+(col+.5*(band%2))*.010
+                        mid=sample(u,z,.002)
+                        if not mid:continue
+                        cell=[sample(u+dx,z+dz,.0044) for dx,dz in
+                              [(-.0043,-.0035),(.0043,-.0035),(.0043,.0035),(-.0043,.0035)]]
+                        if None in cell:continue
+                        for k in range(4):
+                            triangle(garnet if k%2 else names['Tail lamp lens'],cell[k-1],cell[k],mid)
+                for col in range(69):
+                    u=-1.05+col*.007
+                    for z in (.846,.865,.884,.903):
+                        cell=[sample(u+du,z+dz,.003) for du,dz in
+                              [(0,0),(.0011,0),(.0011,.018),(0,.018)]]
+                        if None not in cell:quad(crystal,*cell)
+            flush(('Tail' if rear else 'Head')+' lamp | bonded lens and facets '+str(s))

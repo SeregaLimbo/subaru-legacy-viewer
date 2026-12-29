@@ -127,26 +127,6 @@ def _arches(points, normals, uv, faces):
     return faces
 
 
-def _weatherstrips(points, seal, quad, flush):
-    # Follow the valleys of the existing V-shaped door grooves. The rubber
-    # is recessed behind the outer faces, leaving both painted bevels exposed.
-    paths = [
-        (3267,3789,3777,3775,3779,3781,3787,3785,3783),
-        (6473,6471,6455,6457,6459,6475,6450,6451,6453,6448,6446,6461,6463,6469,6464,3816),
-        (21,3741,17,25,3719,3721,3723,7,15,13,3729,3731),
-    ]
-    for side in (-1, 1):
-        for path in paths:
-            last = None
-            for index in path:
-                x, y, z = points[index]
-                edge = [(side*(x+.0021), y+dy, z) for dy in (-.0033, .0033)]
-                if last:
-                    quad(seal, last[0], last[1], edge[1], edge[0])
-                last = edge
-    flush('Door seals | front and rear')
-
-
 def refine_panels(d, buf, offset, material, box, quad, triangle, ring, flush, batches):
     def unpack(index, fmt):
         acc = d['accessors'][index]
@@ -187,8 +167,6 @@ def refine_panels(d, buf, offset, material, box, quad, triangle, ring, flush, ba
         faces = list(zip(*[iter(vertices)]*3))
         normals = _polish(points, normals, faces)
         if index == 29:
-            seal = next(i for i, m in enumerate(d['materials']) if m['name'] == 'Seal')
-            _weatherstrips(points, seal, quad, flush)
             uv = unpack(attrs['TEXCOORD_0'], '<2f')
             faces = _arches(points, normals, uv, faces)
             replace(attrs['POSITION'], points, '<3f')

@@ -7,6 +7,7 @@ use bevy::{
 };
 
 const FOV: f32 = 0.64;
+pub const HELP: &str = "LMB Orbit    RMB Pan    Wheel Zoom    Space Spin    R Reset    C Cabin    Click doors / F1-F4    O All doors    U Trunk    Y Floor    I Tools\nD Underbody    Click Hood    F Engine    B Work light    M Internals    E Ignition    L Lights    N Night    H Hide";
 #[derive(Component)]
 pub struct Orbit {
     yaw: f32,
@@ -72,7 +73,8 @@ pub fn setup(mut commands: Commands) {
             BorderRadius::all(Val::Px(6.)),
         ))
         .with_child((
-            Text::new("LMB Orbit    RMB Pan    Wheel Zoom    Space Spin    R Reset\nClick Hood   F Engine   L Lights      N Night       H Hide"),
+            crate::engine::Legend,
+            Text::new(HELP),
             TextFont {
                 font_size: 14.,
                 ..default()
@@ -102,10 +104,11 @@ impl Orbit {
     fn rotation(&self) -> Quat {
         Quat::from_rotation_y(self.yaw) * Quat::from_rotation_x(-self.pitch)
     }
-    fn drag(&mut self, delta: Vec2, orbit: bool, pan: bool, scale: f32) {
+    fn drag(&mut self, delta: Vec2, orbit: bool, pan: bool, scale: f32, engine: bool) {
         if orbit {
             self.yaw -= delta.x * 0.006;
-            self.pitch = (self.pitch + delta.y * 0.006).clamp(-0.15, 1.535);
+            self.pitch =
+                (self.pitch + delta.y * 0.006).clamp(if engine { -1.5 } else { -0.15 }, 1.535);
         }
         if pan {
             self.focus += self.rotation() * Vec3::new(-delta.x, delta.y, 0.) * scale;
@@ -114,7 +117,7 @@ impl Orbit {
                 .clamp(Vec3::new(-2.45, 0.1, -2.45), Vec3::new(2.45, 1.65, 2.45));
         }
     }
-    fn view(&self, platform: Quat, aspect: f32, angle: f32) -> Transform {
+    fn view(&self, platform: Quat, aspect: f32, angle: f32, doors: &crate::doors::Doors) -> Transform {
         let dir = self.rotation() * Vec3::Z;
         let home = (6.55_f32).max(9.25 / aspect);
         // In stand coordinates, intersect the view line with an expanded box.
@@ -131,6 +134,14 @@ impl Orbit {
             if enter <= exit { exit.max(0.31) } else { 0.31 }
         };
         let mut closest = outside(p, d, pad);
+        for (center, undo, size) in doors.bounds() {
+            closest = closest.max(outside(undo * (inv * self.focus - center), undo * d, size));
+        }
+        if doors.trunk.angle()>0. {
+            let undo=Quat::from_rotation_x(-doors.trunk.angle());
+            let rel=inv*self.focus-Vec3::new(0.,1.04436,-1.7973);
+            closest=closest.max(outside(undo*rel-Vec3::new(0.,-0.18,-0.23),undo*d,Vec3::new(0.75,0.32,0.36)));
+        }
         // A second oriented box follows the lid, leaving the engine accessible.
         if angle > 0. {
             let undo = Quat::from_rotation_x(angle);
@@ -149,6 +160,10 @@ impl Orbit {
 }
 
 pub fn input(
+    mut lift:ResMut<crate::lift::Lift>,
+    mut cabin: ResMut<crate::cockpit::Cabin>,
+    inspection: Res<crate::engine::Inspection>,
+    mut previous: Local<Option<(Orbit, Quat, bool)>>,
     mut motion: EventReader<MouseMotion>,
     mut wheel: EventReader<MouseWheel>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -167,6 +182,43 @@ pub fn input(
         .sum::<f32>();
     let (o, t) = &mut *camera;
     let (motor, base) = &mut *stand;
+    if (lift.active || keys.just_pressed(KeyCode::KeyD)) && lift.input(&keys,delta,scroll,buttons.pressed(MouseButton::Left),buttons.pressed(MouseButton::Right),
+        inspection.active || cabin.active || keys.just_pressed(KeyCode::KeyC) || keys.just_pressed(KeyCode::KeyF)) {
+        motor.spinning=false;
+        return;
+    }
+    if !inspection.active || keys.just_pressed(KeyCode::KeyM) {
+        if cabin.active || keys.just_pressed(KeyCode::KeyC) {
+            cabin.input(&keys, delta, scroll, buttons.pressed(MouseButton::Left));
+        }
+        if cabin.active {
+            motor.spinning = false;
+            return;
+        }
+    }
+    if keys.just_pressed(KeyCode::KeyM) {
+        if inspection.active {
+            *previous = Some((std::mem::take(&mut **o), base.rotation, motor.spinning));
+        } else {
+            if let Some((view, rotation, spinning)) = previous.take() {
+                **o = view;
+                base.rotation = rotation;
+                motor.spinning = spinning;
+            }
+            return;
+        }
+    }
+    if inspection.active && (keys.just_pressed(KeyCode::KeyM) || keys.just_pressed(KeyCode::KeyR)) {
+        **o = Orbit {
+            focus: Vec3::Y * 0.86,
+            pitch: 0.46,
+            yaw: 0.52,
+            ..default()
+        };
+        motor.spinning = false;
+        base.rotation = Quat::IDENTITY;
+        return;
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         **o = Orbit::default();
         motor.spinning = false;
@@ -176,7 +228,7 @@ pub fn input(
     if keys.just_pressed(KeyCode::Space) {
         motor.spinning = !motor.spinning;
     }
-    if keys.just_pressed(KeyCode::KeyF) {
+    if !inspection.active && keys.just_pressed(KeyCode::KeyF) {
         motor.spinning = false;
         let front = base.rotation * Vec3::Z;
         o.focus = front * 1.56 + Vec3::Y * 0.70;
@@ -192,12 +244,16 @@ pub fn input(
         motor.spinning = false;
         let scale =
             2. * (FOV / 2.).tan() * t.translation.distance(o.focus) / window.height().max(1.);
-        o.drag(delta, left, right, scale);
+        o.drag(delta, left, right, scale, inspection.active);
     }
     o.goal = (o.goal * (-scroll * 0.14).exp()).clamp(0.048, 1.52);
 }
 
 pub fn update(
+    doors: Res<crate::doors::Doors>,
+    cabin: Res<crate::cockpit::Cabin>,
+    mut projection: Single<&mut Projection, With<Orbit>>,
+    inspection: Res<crate::engine::Inspection>,
     hood: Res<crate::hood::Hood>,
     time: Res<Time>,
     window: Single<&Window>,
@@ -205,10 +261,27 @@ pub fn update(
     mut camera: Single<(&mut Orbit, &mut Transform), Without<Stand>>,
 ) {
     let (o, t) = &mut *camera;
+    if cabin.active {
+        **t = cabin.view(stand.rotation, &mut projection);
+        return;
+    }
+    if let Projection::Perspective(lens) = &mut **projection {
+        lens.fov = FOV;
+        lens.near = 0.025;
+    }
     o.zoom += (o.goal - o.zoom) * (1. - (-14. * time.delta_secs()).exp());
+    if inspection.active {
+        let aspect = window.width() / window.height().max(1.);
+        let distance = 2.45_f32.max(3.2 / aspect) * o.zoom;
+        let mut eye = o.focus + o.rotation() * Vec3::Z * distance;
+        eye.y = eye.y.max(0.055);
+        **t = Transform::from_translation(eye).looking_at(o.focus, Vec3::Y);
+        return;
+    }
     **t = o.view(
         stand.rotation,
         window.width() / window.height().max(1.),
         hood.angle(),
+        &doors,
     );
 }

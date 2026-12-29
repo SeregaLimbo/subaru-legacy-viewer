@@ -16,7 +16,46 @@ def _column(v):
 
 def _wheel_point(x, y, z):
     x, y, z = _column((x, y, z))
-    return x + .4425, y - .478, z + .905
+    return x - .4425, y - .478, z + .905
+
+
+def right_hand_drive(d, buf, offset, parts):
+    """Reflect complete cabin islands before fitting the loose steering wheel.
+
+    The car faces -Y in donor space, so driver right is -X. Some materials
+    also cover exterior trim. Never split an island at the cabin boundary.
+    """
+    for index in (5, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26):
+        mesh = d['meshes'][index]
+        selected = set()
+        for triangles, bounds, _ in parts(index):
+            x, y, z, X, Y, Z = bounds
+            if index in (5, 15, 19, 20, 21, 22, 26) or (
+                    x > -.9 and X < .9 and y > -1.2 and Y < .25 and z > .25 and Z < 1.2):
+                if Z > .1:  # Loose wheel islands are still at the origin.
+                    selected.update(k for tri in triangles for k in tri)
+        if not selected:
+            continue
+        prim = mesh['primitives'][0]
+        for key in ('POSITION', 'NORMAL'):
+            a = d['accessors'][prim['attributes'][key]]
+            base = offset(a)
+            for k in selected:
+                loc = base + 12*k
+                struct.pack_into('<f', buf, loc, -struct.unpack_from('<f', buf, loc)[0])
+            if 'min' in a:
+                xs = [struct.unpack_from('<f', buf, base+12*k)[0] for k in range(a['count'])]
+                a['min'][0], a['max'][0] = min(xs), max(xs)
+        for p in mesh['primitives']:
+            assert p['attributes']['POSITION'] == prim['attributes']['POSITION']
+            idx = d['accessors'][p['indices']]
+            assert idx['componentType'] == 5125
+            base = offset(idx)
+            for loc in range(base, base+4*idx['count'], 12):
+                i,j,k = struct.unpack_from('<3I', buf, loc)
+                assert (i in selected) == (j in selected) == (k in selected)
+                if i in selected:
+                    struct.pack_into('<3I', buf, loc, i,k,j)
 
 
 def _mount_wheel(d, buf, offset):
@@ -106,7 +145,6 @@ def refine_cabin(d, buf, offset, material, box, quad, triangle, ring, flush, bat
     mirror = material('Mirrors | silvered glass', '9faebc', .96, .064)
     repeater = material('Mirrors | clear ribbed indicator', '78828c', .46, .22)
     vent = material('Defroster | inside', '08090a', .0, .87)
-    cloth = material('Seats | woven charcoal', '55595c', .0, .84)
     thread = material('Seats | piping', '8b8d8c', .0, .68)
     leather = material('Wheel | stitched leather', '363739', .0, .57)
 
@@ -117,7 +155,7 @@ def refine_cabin(d, buf, offset, material, box, quad, triangle, ring, flush, bat
 
     _surfaces(d, buf, offset, 12, reflecting)
     _surfaces(d, buf, offset, 22, lambda tri: leather if all(
-        x > .21 and z > .68 for x,y,z in tri) else None)
+        x < -.21 and z > .68 for x,y,z in tri) else None)
 
     # The side repeaters share a material with the tail lights in the donor.
     # Keep the underside dark, carry the narrow light guide around the corner.
@@ -194,36 +232,9 @@ def refine_cabin(d, buf, offset, material, box, quad, triangle, ring, flush, bat
     ring(mats['Optics | smoked crystal'], sun, [(.002,.012),(.007,.009),(.01,0)], n=24)
     flush('Dashboard | defroster and sunlight sensor')
 
-    # The front seat inserts are bounded by the moulded seams in Object_21.
-    # Shallow padded sections rise towards the centre and fall into each join.
     for side in (-1,1):
-        def inset(u, v, relief):
-            x = .4771 + u*(.152-.016*v)
-            z = .705+v*(.218-.03*abs(u)**5)
-            y = .179+.390*(z-.703)-.003-relief
-            return side*x, y, z
-        for j in range(4):
-            def row(u, i):
-                return inset(u, (j+.015+.97*i/4)/4,
-                             (.003+.007*sin(tau*i/8))*(1.-u*u))
-            for col in range(12):
-                a, b = (col-6)/6, (col-5)/6
-                for k, v in ((0,(j+.015)/4), (4,(j+.985)/4)):
-                    quad(cloth, row(a,k), row(b,k),
-                         inset(b,v,-.009), inset(a,v,-.009))
-            for k in range(4):
-                for col in range(12):
-                    a, b = (col-6)/6, (col-5)/6
-                    quad(cloth, row(a,k), row(b,k), row(b,k+1), row(a,k+1))
         for edge in (-1,1):
-            quad(cloth, inset(edge,0,0), inset(edge,1,0),
-                 inset(edge,1,-.009), inset(edge,0,-.009))
-            for j in range(28):
-                a, b = j/28, (j+.64)/28
-                quad(thread, inset(edge*.958,a,.002), inset(edge*.972,a,.002),
-                     inset(edge*.972,b,.002), inset(edge*.958,b,.002))
-            # Escutcheons around the existing polished headrest posts.
             def post(z,r,t):
                 return side*(.4775+.0585*edge+r*cos(t)), .355+r*sin(t), z
-            ring(seal, post, [(1.025,.021),(1.034,.021),(1.036,.016),(1.036,.011)], n=16)
-    flush('Front seats | tailored inserts and post collars')
+            ring(seal,post,[(1.025,.021),(1.034,.021),(1.036,.016),(1.036,.011)],n=16)
+        flush('Seat/Collars' if side<0 else 'Front seats | Passenger collars')

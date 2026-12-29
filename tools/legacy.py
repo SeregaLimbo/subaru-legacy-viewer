@@ -67,6 +67,18 @@ finish([27,28,31,32,35],'acb6be',.67,.19)
 
 from detail import refine
 refine(d,buf,offset,finish,names)
+import coachwork
+coachwork.finish(d,buf,offset)
+d['asset']['extras']['changes'] += ', right-hand drive and preliminary GT turbo plumbing'
+from ej_export import write_kit
+write_kit(d,buf)
+nodes = {node['name']: node for node in d['nodes']}
+for name in ('Hood', 'Battery', 'GT | Intercooler core', 'GT | Turbocharger and charge pipe'):
+    assert name in nodes, name
+for node in (nodes['Steering wheel | inner stitching'], nodes['Horn pad | enamel and chrome'], d['nodes'][7]):
+    for primitive in d['meshes'][node['mesh']]['primitives']:
+        positions = d['accessors'][primitive['attributes']['POSITION']]
+        assert positions['max'][0] < 0, node['name']
 meta=json.dumps(d,separators=(',',':')).encode()
 meta+=b' '*(-len(meta)%4)
 (root/'assets/car.glb').write_bytes(struct.pack('<4sIIII',b'glTF',2,28+len(meta)+len(buf),len(meta),0x4e4f534a)+meta+struct.pack('<II',len(buf),0x004e4942)+buf)

@@ -34,12 +34,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) front: bool) -> FragmentOut
         let object = (p.world_position.xyz - model[3].xyz) *
             mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz);
         let footprint = max(length(dpdx(object)), length(dpdy(object)));
-        let visible = 1.0 - smoothstep(0.00035, 0.0022, footprint);
+        // Fade before a pixel spans a complete flake. The outer varnish
+        // still reflects the studio with the unperturbed panel normal.
+        let visible = 1.0 - smoothstep(0.00022, 0.00108, footprint);
         let cell = floor(object * 920.0);
         let sparkle = grain(cell) * visible;
         let flake = vec3(sparkle, grain(cell.yzx) * visible, grain(cell.zxy) * visible);
-        p.N = normalize(n + 0.035 * flake);
-        p.material.base_color = vec4(p.material.base_color.rgb * (1.0 + 0.14 * sparkle), 1.0);
+        p.N = normalize(n + 0.018 * flake);
+        p.material.base_color = vec4(p.material.base_color.rgb * (1.0 + 0.08 * sparkle), 1.0);
 #endif
         // Slightly cooler face colour where the metallic layer is seen obliquely.
         p.material.base_color = vec4(p.material.base_color.rgb *

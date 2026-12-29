@@ -57,6 +57,10 @@ pub fn run(
                 mouse.release(MouseButton::Left);
             }
         }
+        50 => {
+            assert!(state.removed && state.moving());
+            shot("battery-vertical");
+        }
         59 => {
             assert!(state.removed && state.moving());
             shot("battery-lift");

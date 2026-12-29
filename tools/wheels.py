@@ -1,7 +1,6 @@
 """Wheel finishing pass in Sketchfab coordinates (X axle, Z up).
 
-Use one instanced tire and trim mesh for all four wheels. The original alloy
-spokes, retaining nuts, wheel wells and tread texture stay in the model.
+One shared tire and trim mesh. The cast wheel is fitted after body registration.
 """
 import struct
 from math import cos, sin, tau, pi, sqrt
@@ -48,7 +47,7 @@ def _tire(d, buf, sidewall, tread):
         (.9440, .277, 0, 1),
         (.9425, .274, 0, 1),
     ]
-    steps = 240
+    steps = 960
     stride = steps + 1
     positions, normals, uv = [], [], []
     faces = {sidewall: [], tread: []}
@@ -63,10 +62,15 @@ def _tire(d, buf, sidewall, tread):
         for i in range(stride):
             angle = tau * (i % steps) / steps + sweep
             c, s = cos(angle), sin(angle)
-            r = radius - (cut if i % 4 == 0 else 0)
+            # Rounded shoulders on either side of each transverse groove.
+            slot=(1.,.96,.28,.05,0.,0.,0.,0.,0.,0.,0.,0.,0.,.05,.28,.96)
+            r = radius - cut*slot[i%16]
             z = max(-.3624, r*s)
             positions.append((x, r*c, z))
-            normals.append((0, 0, -1) if z == -.3624 else (nx, nr*c, nr*s))
+            tangent=cut*(slot[(i+1)%16]-slot[(i-1)%16])*steps/(2*tau*r)
+            inv=1/sqrt(1+tangent*tangent)
+            normals.append((0,0,-1) if z == -.3624 else
+                           (nx*inv,(nr*c-tangent*s)*inv,(nr*s+tangent*c)*inv))
             uv.append((u, 10*i/steps))
             if row and i:
                 a = (row-1)*stride+i-1
@@ -100,19 +104,22 @@ def _tire(d, buf, sidewall, tread):
 
 def _lettering(quad, rubber):
     """Raised sidewall marks, laid out on the local tangent of the tire."""
-    # Compact stroked lettering. No claim about the tire brand or size.
+    # Stroked mould markings, matching the tire selected in the project.
     glyphs = {
         'A': ('05203055', '1343'), 'B': ('05004051524303', '43544505'),
         'D': ('05003051543505',), 'E': ('50000555', '0343'),
         'I': ('0050', '2025', '0555'), 'L': ('000555',),
         'R': ('05004051524303', '2355'), 'S': ('5010010243544505',),
         'T': ('0050', '2025'), 'U': ('000415455450',),
+        '1': ('012025','0545'), '2': ('0110405152030555',),
+        '4': ('4045','400353'), '5': ('5000024253544505',),
+        '7': ('005015',), '/': ('0550',),
     }
 
     def polar(a, r):
         return (.9505, r*cos(a), r*sin(a))
 
-    for text, sign in [('RADIAL', 1), ('TUBELESS', -1)]:
+    for text, sign in [('215/45R17', 1), ('TUBELESS', -1)]:
         for i, char in enumerate(text):
             a = sign * (pi/2 - (i-(len(text)-1)/2)*.064)
             for path in glyphs[char]:
@@ -137,37 +144,14 @@ def _lettering(quad, rubber):
 def refine_wheels(d, buf, offset, material, box, quad, triangle, ring, flush, batches):
     mats = {m['name']: i for i, m in enumerate(d['materials'])}
     rubber, tread = mats['Sidewall'], mats['tyre__spec']
-    silver, enamel = mats['Polished edge'], mats['Badge enamel']
-    graphite, seal = mats['Satin graphite'], mats['Seal']
-    raised = material('Moulded rubber lettering', '36373a', 0, .72)
+    raised = material('Moulded rubber lettering', '393a3b', 0, .74)
 
     # Replace the thirty-sided shells, retaining the non-tire primitives
     # grouped in these two OBJ meshes by the original exporter.
     for index, mesh in enumerate(d['meshes']):
         if mesh['name'].startswith('Brake and liner') or index in (25,31):
-            mesh['primitives'] = [p for p in mesh['primitives'] if p['material'] not in (rubber, tread)]
+            mesh['primitives'] = [p for p in mesh['primitives'] if p['material'] not in (rubber, tread,mats['Turned steel'])]
             assert mesh['primitives']
-
-    # Leave the factory rotor plain. Add edges to the cast pad carrier,
-    # two fasteners and the steel retaining spring on its exposed face.
-    for sign in (-1, 1):
-        for cy in (-1.45, 1.51):
-            def brake(x, radius, angle):
-                return (sign*x, cy + radius*cos(angle), .337 + radius*sin(angle))
-
-            for r in (.139, .180):
-                ring(mats['Cast caliper'], brake,
-                     [(.888,r),(.892,r+.003),(.892,r+.008),(.888,r+.011)],
-                     -.33,.33,16)
-            for a in (-.351, .351):
-                x,y,z = brake(.889, .161, a)
-                def fastener(depth,r,t):
-                    return (x+sign*depth,y+r*cos(t),z+r*sin(t))
-                ring(graphite, fastener, [(0,.011),(.002,.011),(.002,0)], n=12)
-                ring(silver, fastener, [(.002,.008),(.005,.007),(.005,0)], n=6)
-            ring(silver, brake, [(.889,.145),(.894,.154),(.894,.168),(.889,.178)],
-                 -.13,-.10,1)
-        flush('Caliper clips and mounts %s' % sign)
 
     def axle(x, radius, angle):
         return (x, radius*cos(angle), radius*sin(angle))
@@ -178,25 +162,9 @@ def refine_wheels(d, buf, offset, material, box, quad, triangle, ring, flush, ba
     ring(rubber, axle, [(.949,.322),(.951,.324),(.948,.326)], n=96)
     _lettering(quad, raised)
 
-    # Dished centre caps on top of the original alloy blanks. The emblem
-    # follows the grille badge; leave the five existing lug nuts exposed.
-    ring(graphite, axle, [(.913,.029),(.921,.029),(.921,0)], n=32)
-    ring(silver, axle, [(.921,.027),(.922,.025),(.922,.024)], n=32)
-    ring(enamel, axle, [(.9215,.024),(.9225,0)], n=32)
-    for y,z,r in [(-.009,.003,.008),(-.006,-.007,.003),(.002,-.002,.003),
-                  (.008,.005,.004),(.010,-.007,.003),(.016,0,.0028)]:
-        def star(k):
-            size = r*(.24 if k%2 else 1)
-            return (.9228, y+cos(k*pi/4)*size, z+sin(k*pi/4)*size*.6)
-        for k in range(8):
-            triangle(silver, (.9228,y,z), star(k), star(k+1))
-
-    # Valve on the exposed barrel, in the gap between two spokes.
-    def valve(x, radius, angle):
-        return (x, .223*cos(-pi/10)+radius*cos(angle), .223*sin(-pi/10)+radius*sin(angle))
-    ring(seal, valve, [(.882,.009),(.908,.007),(.914,.006)], n=12)
-    ring(silver, valve, [(.913,.0065),(.917,.0065)], n=12)
-    ring(graphite, valve, [(.917,.0065),(.926,.0065),(.927,0)], n=12)
+    for r in (.280,.282,.329,.331):
+        x=.945 if r<.29 else .949
+        ring(raised,axle,[(x-.001,r-.0007),(x+.00055,r),(x-.001,r+.0007)],n=320)
     flush('Wheel trim and tire')
 
     # Positive and negative sides share vertex buffers, including the flat

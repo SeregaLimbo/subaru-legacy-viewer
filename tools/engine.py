@@ -1,5 +1,6 @@
 """Visible EJ20-inspired assemblies in the Legacy GLB's local Z-up frame."""
-from math import sin, cos, pi, tau, sqrt
+from math import sin, cos, pi, tau, sqrt, atan2, acos, hypot, ceil
+from hardware import fit
 
 
 def add(a,b):
@@ -90,9 +91,23 @@ class EngineBay:
             delta=tuple(h/2 if j==axis else 0 for j in range(3))
             tube(mat,[sub(c,delta),add(c,delta)],r,n)
 
-        def bolt(x,y,z,r=.008):
-            cyl(dark,(x,y,z),r*1.35,.003,n=12)
-            cyl(steel,(x,y,z+.004),r,.008,n=6)
+        def bolt(x,y,z,r=.008,stud=False):
+            angle=(x*79+y*131)%tau
+            fit(tri,dark,'washer',(x,y,z),(r,r,r))
+            fit(tri,steel,'nut' if stud else 'bolt',(x,y,z),(r,r,r),angle)
+            if stud:
+                cyl(satin,(x,y,z+.48*r),r*.52,1.7*r,n=14)
+                for j in range(3):
+                    loop(steel,(x,y,z+r*(.99+.13*j)),r*.52,r*.047,14)
+
+        def clamp(center,r,width):
+            # Band axis along X, tangential worm screw above the hose.
+            x,y,z=center
+            fit(tri,steel,'clamp',center,(r,r,width),axis=0)
+            h=z+r+.005
+            case(satin,(x,y,h),(width+.002,.024,.009),.002)
+            cyl(steel,(x,y,h),.0035,.032,1,12)
+            fit(tri,steel,'screw',(x,y-.017,h),(.005,.005,.006),axis=1)
 
         def collar(mat,c,axis,r,width,n=16):
             # Open-ended sleeve around an existing hose or cable.
@@ -156,107 +171,117 @@ class EngineBay:
                 cyl(color,(x+r*cos(a),y+r*sin(a),z+.006),r*.085,.018,n=6)
             case(color,(x,y,z+.021),(r*1.67,.011,.01),.003)
 
-        # Low, horizontally opposed banks. The intake runners arch over the heads.
-        case(dark,(0,-1.69,.506),(.47,.59,.32))
-        for s in (-1,1):
-            case(alloy,(s*.263,-1.706,.56),(.23,.411,.208),.024)
-            case(dark,(s*.364,-1.706,.563),(.104,.391,.174),.026)
-            for j in range(5):
-                box(alloy,(s*(.237+j*.018),-1.706,.668),(.009,.354,.016))
-            for y in (-1.84,-1.57):
-                bolt(.338*s,y,.663,.011)
-                case(plastic,(s*.383,y,.629),(.063,.058,.042))
-                pipe(rubber,.009,(s*.39,y,.65),(s*.427,y,.709),(s*.387,-1.473,.74),(s*.25,-1.36,.74))
-            cyl(dark,(s*.251,-1.923,.547),.13,.089,1,36)
-            cyl(plastic,(s*.251,-1.97,.547),.101,.012,1,36)
-            for a in range(6):
-                cyl(steel,(s*.251+.114*cos(tau*a/6),-1.974,.547+.114*sin(tau*a/6)),.008,.012,1,6)
-        flush('EJ20 | Crankcase and opposing cylinder heads')
+        def conduit(path,r,pitch=.009):
+            tube(braid,path,r,12)
+            # Even spacing by arc length, including on rounded bends.
+            distance=pitch*.5
+            for a,b in zip(path,path[1:]):
+                v=sub(b,a)
+                length=sqrt(sum(k*k for k in v))
+                while distance<length:
+                    collar(plastic,add(a,scale(v,distance/length)),v,r+.0009,pitch*.52,12)
+                    distance+=pitch
+                distance-=length
 
-        case(alloy,(0,-1.646,.758),(.226,.365,.105),.024)
-        case(dark,(0,-1.646,.746),(.231,.366,.006))
-        case(satin,(0,-1.646,.753),(.234,.371,.008))
-        for x in (-.088,-.045,0,.045,.088):
-            case(satin,(x,-1.589,.812),(.012,.112,.009),.003)
-            case(satin,(x,-1.793,.809),(.012,.042,.011),.003)
+        # Intake, harness and fuel routes use the same staggered cylinder
+        # centres as the piston assembly. Convert mm once at the donor boundary.
+        def mm(x,y,z):
+            return x/900,-1.69+y/900,.497+z/900
+
+        self.runners=[]
         for s in (-1,1):
-            for j in range(2):
-                y=-1.574-.16*j+.021*s
-                path=rounded([(s*.063,y,.766),(s*.126,y,.833),(s*.213,y-.028,.829),
-                              (s*.252,y-.051,.747),(s*.265,y-.044,.647)])
-                tube(alloy,path,.041,20)
-                # Thin raised casting seam follows the outside of each bend.
+            center=s*28.5
+            for j in (-1,1):
+                y=center+j*57
+                path=rounded([mm(s*62,y+42,236),mm(s*115,y+41,302),
+                              mm(s*184,y+18,294),mm(s*228,y,225),mm(s*228,y,108)])
+                self.runners.append(path)
+                tube(alloy,path,.038,28)
                 ridge=[]
                 for a,c,b in zip(path,path[1:],path[2:]):
                     dx,dy,dz=sub(b,a)
-                    ridge.append(add(c,scale(unit((-s*dz,0,s*dx)),.040)))
-                tube(satin,ridge,.0035,6)
-                collar(satin,path[-5],sub(path[-4],path[-6]),.044,.013)
-                case(dark,(s*.265,y-.044,.676),(.115,.111,.025))
-                bolt(s*.305,y-.042,.691)
-            cyl(steel,(s*.304,-1.68,.704),.014,.365,1)
-            for j in range(2):
-                y=-1.61-j*.16
-                case(plastic,(s*.306,y,.718),(.037,.045,.045))
-                case(self.blue,(s*.311,y,.742),(.03,.033,.016),.003)
-                box(dark,(s*.311,y,.752),(.012,.022,.004))
-                collar(brass,(s*.304,y-.029,.704),(0,1,0),.017,.009,12)
+                    ridge.append(add(c,scale(unit((-s*dz,0,s*dx)),.037)))
+                tube(satin,ridge,.0025,8)
+                for k in (-5,-3):
+                    collar(satin,path[k],sub(path[k+1],path[k-1]),.04,.008,24)
+                case(satin,mm(s*228,y,119),(.089,.092,.018),.006)
+                for side in (-1,1):
+                    bolt(*mm(s*228+side*28,y-side*29,129),.006)
+            # Braided fuel lines with swaged ferrules at each rail.
+            hose=rounded([mm(s*284,center+129,204),mm(s*287,center+166,204),
+                          mm(s*245,209,211),mm(s*166,215,203),mm(s*114,188,167)])
+            tube(rubber,hose,.008,12)
+            for k in (1,3,10):
+                collar(steel,hose[k],sub(hose[k+1],hose[k-1]),.0095,.009,14)
+            pipe(rubber,.008,mm(s*284,center-129,204),mm(s*284,center-152,204),
+                 mm(s*225,-155,158),mm(s*137,-150,156),mm(0,-153,158))
+        # Raised Subaru lettering, vacuum taps and sensor harness.
+        print_line(ink,mm(0,35,290.5),'SUBARU',.016,.133)
+        flush('GT | Intake runners and fuel lines')
+
+        def plug(x,y,z,end,colors):
+            fit(tri,plastic,'plug' if len(colors)==3 else 'injector',(x,y,z),(.011,)*3)
+            case(rubber,(x,y+.009,z),(.016,.009,.011),.001)
+            case(satin,(x,y-.002,z+.007),(.009,.015,.003),.001)
+            box(self.blue,(x,y+.003,z+.009),(.012,.003,.002))
+            for j,color in enumerate(colors):
+                dx=(j-(len(colors)-1)/2)*.00495
+                box(brass,(x+dx,y-.010,z),(.002,.003,.0008))
+                cyl(brass,(x+dx,y+.014,z),.002,.005,1,10)
+                pipe(color,.00165,(x+dx,y+.015,z),(x+dx,y+.026,z),
+                     (x+dx,y+.038,z+.016),end,n=7)
+
+        for s in (-1,1):
             loom=rounded([(s*.312,-1.86,.73),(s*.326,-1.748,.77),
                           (s*.32,-1.47,.778),(s*.2,-1.33,.81)])
-            tube(braid,loom,.013)
+            conduit(loom,.013)
             for k in (3,6,9,12):
                 collar(rubber,loom[k],sub(loom[k+1],loom[k-1]),.0145,.011,10)
-            for y in (-1.755,-1.592):
-                bolt(s*.352,y,.705,.007)
-                case(satin,(s*.35,y,.69),(.036,.024,.032),.004)
-        # Central ignition pack and leads.
-        case(plastic,(0,-1.704,.819),(.157,.137,.051))
-        case(braid,(0,-1.704,.844),(.163,.138,.007),.004)
-        case(plastic,(0,-1.704,.851),(.094,.128,.012),.005)
-        box(ink,(0,-1.688,.8575),(.055,.027,.001))
-        for j in range(12):
-            x=(j-5.5)*.0039
-            stroke(rubber,(x,-1.695,.8584),(x,-1.682,.8584),.0025 if j%3 else .0012)
-        for y in (-1.72,-1.732,-1.744):
-            box(braid,(0,y,.859),(.067,.004,.004))
-        case(dark,(0,-1.776,.836),(.059,.034,.033),.004)
-        box(self.blue,(0,-1.779,.853),(.029,.013,.004))
-        pipe(braid,.009,(0,-1.79,.836),(0,-1.815,.835),
-             (-.123,-1.836,.841),(-.19,-1.839,.749))
-        for s in (-1,1):
-            for y in (-1.65,-1.757):
-                bolt(.033*s,y,.858,.005)
             for j in range(2):
-                y=-1.67-.062*j
-                cyl(dark,(s*.061,y,.85),.018,.029)
-                cyl(rubber,(s*.061,y,.866),.014,.017,n=12)
-                leads=rounded([(s*.061,y,.867),(s*.094,y,.88),(s*.208,y+.065*(-1)**j,.88),
-                               (s*.31,y+.115*(-1)**j,.825),(s*.388,y+.14*(-1)**j,.65)])
-                tube(rubber,leads,.007)
-                for k,mat,r,w in ((3,braid,.011,.021),(7,steel,.008,.006),
-                                   (10,braid,.009,.014),(13,rubber,.012,.033)):
-                    collar(mat,leads[k],sub(leads[k+1],leads[k-1]),r,w,10)
-        cyl(alloy,(0,-1.465,.807),.068,.096,1)
-        # Clamped throttle boot and cable cam at the rear of the plenum.
-        cyl(rubber,(0,-1.46,.807),.069,.043,1)
-        for y in (-1.481,-1.437):
-            collar(steel,(0,y,.807),(0,1,0),.071,.009,24)
-            cyl(dark,(0,y,.881),.007,.03,0,10)
-        cyl(dark,(.081,-1.486,.816),.017,.057,0)
-        cyl(brass,(.103,-1.486,.816),.041,.011,0,24)
-        cyl(steel,(.112,-1.486,.816),.012,.013,0,6)
-        pipe(braid,.005,(.102,-1.488,.855),(.13,-1.455,.87),
-             (.24,-1.435,.859),(.295,-1.316,.828),(.24,-1.232,.855),n=8)
-        flush('EJ20 | Four intake runners and ignition')
+                y=s*28.5+(2*j-1)*57
+                end=min(loom,key=lambda p:abs(p[1]-mm(0,y+54,0)[1]))
+                # Two exposed injector wires enter the corrugated trunk.
+                for i,color in enumerate((self.amber,rubber)):
+                    x=s*276+(i-.5)*4
+                    pipe(color,.0017,mm(x,y+21,177),mm(x,y+33,177),
+                         mm(x,y+47,198),end,n=8)
+                # Three short conductors run from each coil to its sheath.
+                junction=mm(s*386,y+11,78)
+                for i,color in enumerate((red,ink,rubber)):
+                    off=(i-1)*4
+                    pipe(color,.0017,mm(s*386,y+off,40),mm(s*386,y+off,58),
+                         mm(s*388,y+off,70),junction,n=8)
+                pipe(braid,.006,junction,mm(s*396,y+25,117),
+                     mm(s*359,y+47,184),end,n=10)
+        flush('GT | Coil and injector wiring')
 
-        # Accessory drive, alternator cage and copper windings.
-        for x,z,r in [(0,.497,.089),(-.156,.681,.052),(.035,.719,.042),(.21,.661,.064)]:
-            cyl(plastic,(x,-2.015,z),r,.064,1,32)
-            cyl(dark,(x,-2.05,z),r*.79,.01,1,32)
-            cyl(steel,(x,-2.06,z),.015,.026,1,6)
-        for y in (-2.016,-2.029):
-            for a,b in [((-.201,.702),(.026,.765)),((.026,.765),(.234,.725)),((.266,.626),(.058,.427)),((-.073,.443),(-.205,.66))]:
-                tube(rubber,[(a[0],y,a[1]),(b[0],y,b[1])],.008)
+        # Belt spans meet each pulley on the external common tangents.
+        crank=(0,.497,.089)
+        pump=(-.156,.681,.052)
+        alternator=(.035,.719,.042)
+        compressor=(.21,.661,.064)
+        def belt(pulleys,y):
+            normals=[]
+            for (x,z,r),(u,v,t) in zip(pulleys,pulleys[1:]+pulleys[:1]):
+                normals.append(atan2(v-z,u-x)-acos((r-t)/hypot(u-x,v-z)))
+            rows=[]
+            for i,(x,z,r) in enumerate(pulleys):
+                arc=(normals[i]-normals[i-1])%tau
+                count=ceil(arc*12)
+                for j in range(count+1):
+                    a=normals[i-1]+arc*j/count
+                    rows.append([(x+(r+dr)*cos(a),y+dy,z+(r+dr)*sin(a))
+                                 for dr,dy in ((0,-.01),(.004,-.01),(.005,-.009),
+                                               (.005,.009),(.004,.01),(0,.01),
+                                               (.001,.006),(0,.003),(.001,0),
+                                               (0,-.003),(.001,-.006))])
+            for i,row in enumerate(rows):
+                prev=rows[i-1]
+                for k in range(len(row)):
+                    quad(rubber,prev[k-1],prev[k],row[k],row[k-1])
+        belt([crank,alternator,pump],-2.031)
+        belt([crank,compressor],-2.004)
+        flush('Drive | Ribbed belts')
         for x in (-.156,.21):
             cyl(dark,(x,-1.929,.658),.078,.119,1,28)
             cyl(alloy,(x,-1.978,.658),.079,.024,1,28)
@@ -265,15 +290,8 @@ class EngineBay:
             case(alloy,(x,-1.934,.735),(.076,.045,.02),.005)
             for s in (-1,1):
                 cyl(brass,(x+s*.021,-1.933,.75),.013,.018,n=6)
-            pipe(steel,.009,(x+.021,-1.933,.758),(x+.021,-1.91,.786),
-                 (x+.071,-1.86,.774),(x+.082,-1.838,.712))
-        cyl(self.copper,(.035,-1.918,.718),.074,.133,1,32)
-        for y in (-1.854,-1.916,-1.974):
-            cyl(alloy,(.035,y,.718),.085,.019,1,32)
-        for i in range(20):
-            a=tau*i/20
-            cyl(alloy,(.035+.08*cos(a),-1.918,.718+.08*sin(a)),.009,.122,1,8)
-        case(plastic,(.118,-1.9,.762),(.05,.06,.053))
+
+
         for s in (-1,1):
             x=.035+s*.077
             case(alloy,(x,-1.96,.744),(.041,.122,.054),.007)
@@ -281,9 +299,7 @@ class EngineBay:
             cyl(brass,(x,-1.977,.771),.015,.013,1,6)
         case(alloy,(-.045,-1.921,.776),(.043,.047,.03))
         bolt(-.045,-1.921,.793,.011)
-        case(rubber,(.122,-1.903,.787),(.041,.039,.023))
-        case(red,(.121,-1.903,.797),(.025,.025,.012),.004)
-        pipe(rubber,.011,(.119,-1.91,.775),(.15,-1.844,.815),(.29,-1.868,.788),(.432,-1.839,.77))
+        flush('GT | AC and power steering')
         case(plastic,(.032,-2.033,.766),(.38,.09,.037))
         for x in (-.12,.18):bolt(x,-2.033,.786)
         for y in (-2.065,-2.001):
@@ -295,9 +311,9 @@ class EngineBay:
         warning(.019,-2.033,.7868,.026)
         for j in range(4):
             box(rubber,(.077,-2.047+j*.005,.7865),(.079-.006*(j%3),.002,.001))
-        flush('Accessory drive | Alternator compressor and belts')
+        flush('GT | Belt guard')
 
-        # Air cleaner, ribbed duct and resonator.
+        # Air cleaner and inlet.
         # Follow the slope of the filter lid retained from the original mesh.
         def filter_lid(x,y,z=0):
             return (x,y,.844+.1*(y+1.809)+z)
@@ -313,26 +329,55 @@ class EngineBay:
         case(plastic,(-.473,-1.651,.809),(.061,.083,.045))
         case(braid,(-.47,-1.65,.833),(.044,.045,.019),.005)
         bolt(-.469,-1.649,.842,.006)
-        pipe(braid,.006,(-.475,-1.631,.831),(-.474,-1.55,.827),
-             (-.458,-1.474,.805),(-.49,-1.245,.782),n=8)
-        pipe(plastic,.052,(-.57,-1.70,.769),(-.38,-1.63,.812),(-.342,-1.387,.831),(-.105,-1.379,.831),n=20)
-        for j in range(11):
-            cyl(rubber,(-.349,-1.588+j*.013,.822),.057,.008,1)
-        for x in (-.295,-.206):
-            collar(steel,(x,-1.382,.831),(1,0,0),.055,.013,24)
-            cyl(dark,(x,-1.382,.891),.008,.035,1,10)
-            cyl(steel,(x,-1.402,.891),.007,.008,1,6)
-        case(plastic,(0,-1.379,.84),(.361,.165,.144),.022)
-        case(braid,(0,-1.379,.846),(.371,.172,.009),.004)
-        for j in range(4):
-            box(dark,(0,-1.437+j*.037,.913),(.291,.006,.003))
-        # Raised lettering on the resonator.
-        case(plastic,(0,-1.38,.917),(.214,.061,.009))
-        print_line(ink,(0,-1.38,.922),'SUBARU',.029,.13)
-        for s in (-1,1):
-            case(dark,(s*.169,-1.379,.885),(.023,.055,.036),.004)
-            bolt(s*.168,-1.379,.905,.007)
-        flush('Air cleaner and resonator')
+        # Route filtered air down to the compressor, below the charge pipe.
+        inlet=rounded([(-.544,-1.68,.78),(-.454,-1.655,.794),(-.38,-1.622,.792),
+                       (-.38,-1.54,.76),(-.38,-1.442,.729),(-.38,-1.383,.717),
+                       (-.334,-1.383,.717)])
+        tube(plastic,inlet,.043,32)
+        from bay_routes import station
+        for j in range(10):
+            c,t=station(inlet,.245+j*.011)
+            collar(rubber,c,t,.046,.006,28)
+        for d in (.074,.112):
+            c,t=station(inlet,d)
+            collar(satin,c,t,.044,.008,32)
+            case(steel,add(c,(0,0,.044)),(.012,.024,.009),.003)
+            fit(tri,steel,'screw',add(c,(0,-.013,.044)),(.004,)*3,axis=1)
+        flush('GT | Air cleaner and inlet')
+
+        # Charge outlet from the independently modelled compressor scroll.
+        pipe(alloy,.032,(-.301,-1.442,.824),(-.301,-1.442,.859),
+             (-.253,-1.411,.887),(-.19,-1.411,.887),n=24)
+        # Bolted flange on the compressor side, clamped hose on throttle side.
+        for x,mat in ((-.232,alloy),(-.226,dark),(-.221,satin)):
+            collar(mat,(x,-1.411,.887),(1,0,0),.036,.006,32)
+        for y in (-1.446,-1.376):
+            case(alloy,(-.225,y,.887),(.024,.024,.029),.004)
+            fit(tri,steel,'bolt',(-.243,y,.887),(.006,)*3,axis=0)
+        flush('GT | Turbocharger and charge pipe')
+
+        # Top-mount intercooler. Keep the core, tanks and mounts selectable.
+        box(dark,(0,-1.398,.883),(.344,.178,.064))
+        for i in range(-55,56):
+            box(self.satin,(i*.0031,-1.398,.917),(.0014,.172,.004))
+        for j in range(-9,10):
+            box(alloy,(0,-1.398+j*.0095,.921),(.344,.003,.004))
+        for y in (-1.488,-1.308):
+            box(alloy,(0,y,.889),(.354,.009,.074))
+        flush('GT | Intercooler core')
+        for side in (-1,1):
+            case(plastic,(side*.196,-1.398,.883),(.048,.184,.078),.009)
+            box(steel,(side*.173,-1.398,.923),(.008,.181,.004))
+            for j in range(10):
+                box(alloy,(side*.18,-1.479+j*.018,.925),(.018,.006,.004))
+            for y in (-1.469,-1.327):
+                case(dark,(side*.229,y,.868),(.05,.024,.009),.003)
+                bolt(side*.242,y,.873,.006)
+        pipe(rubber,.036,(.19,-1.402,.862),(.19,-1.402,.807),
+             (.16,-1.402,.807),(0,-1.402,.807),(0,-1.45,.807),n=24)
+        for x in (.06,.139):
+            clamp((x,-1.402,.807),.036,.009)
+        flush('GT | Intercooler tanks and mounts')
 
         # Battery tray, terminals, hold-down bracket and fuse box.
         # A low-profile case preserves the footprint on the tray and deck.
@@ -357,12 +402,18 @@ class EngineBay:
         box(dark,(.545,-1.921,.771),(.26,.031,.018))
         for x in (.426,.664):
             cyl(steel,(x,-1.921,.708),.004,.152,n=10)
-            bolt(x,-1.921,.783)
+            bolt(x,-1.921,.781,stud=True)
         for y in (-1.931,-1.911):
             case(satin,(.545,y,.781),(.195,.004,.004),.001)
         box(ink,(.5,-1.89,.761),(.019,.004,.002))
         warning(.613,-1.882,.761,.027)
-        flush('Battery')
+        # Set the entire service unit back from the lamp return. Keep
+        # terminal ends together with the tray and flexible loom.
+        def service_part(name):
+            for vertices in batches.values():
+                vertices[:]=[((x,y+.012,z),n) for (x,y,z),n in vertices]
+            flush(name)
+        service_part('Battery')
         # The raised support ribs touch the bottom of the case at Z=.6205.
         case(dark,(.545,-1.961,.600),(.25,.248,.033))
         for x in (.426,.664):
@@ -371,15 +422,26 @@ class EngineBay:
             box(plastic,(.545,-2.055+i*.047,.6185),(.225,.013,.004))
         for x in (.426,.664):
             for y in (-2.047,-1.875):bolt(x,y,.642,.005)
-        flush('Battery tray')
+        service_part('Battery tray')
+        # Keep the fixed portions clear of the removable battery and tray.
         for s in (-1,1):
             y=-1.961+s*.070
-            pipe(rubber,.011,(.411,y,.759),(.40,y,.74),(.4,-1.665,.74),(.345,-1.488,.76))
-        flush('Battery harness')
+            path=[(.411,y,.759),(.39,y,.74)]
+            if s<0:
+                path.extend([(.39,-1.804,.727),(.43,-1.78,.74),(.508,-1.745,.754)])
+            else:
+                path.extend([(.385,-1.851,.713),(.36,-1.827,.685),(.338,-1.84,.671)])
+            conduit(rounded(path),.009)
+            collar(rubber,(.406,y,.754),(1,0,1),.012,.013)
+        service_part('Battery harness')
         for s in (-1,1):
             y=-1.961+s*.070
-            pipe(rubber,.011,(.465,y,.782),(.418,y,.788),(.411,y,.759))
-        flush('Battery leads')
+            pipe(rubber,.009,(.465,y,.782),(.418,y,.788),(.411,y,.759))
+            cyl(steel,(.452,y,.782),.011,.023,0,16)
+            for x in (.441,.446):
+                collar(satin,(x,y,.782),(1,0,0),.0115,.002)
+            collar(red if s<0 else braid,(.429,y,.784),(1,0,.1),.010,.017)
+        service_part('Battery leads')
         case(plastic,(.59,-1.671,.747),(.222,.167,.178))
         case(dark,(.59,-1.671,.829),(.229,.178,.018))
         case(plastic,(.59,-1.671,.838),(.215,.169,.018))
@@ -392,8 +454,15 @@ class EngineBay:
             case(dark,(x,-1.683,.837),(.016,.034,.013),.003)
         pipe(braid,.013,(.534,-1.74,.79),(.522,-1.783,.76),
              (.421,-1.77,.739),(.4,-1.72,.746))
+        for j in range(2):
+            x=.556+j*.055
+            plug(x,-1.578,.771,(.59,-1.513,.748),(red,ink,rubber) if j==0 else (yellow,rubber))
+        conduit(rounded([(.59,-1.513,.748),(.55,-1.482,.764),(.512,-1.46,.794),
+                         (.478,-1.382,.838),(.489,-1.312,.86)]),.009)
         flush('Fuse box')
 
+        from bay_routes import install
+        install(self,mm,tri,case,box,cyl,tube,pipe,rounded,conduit,collar,bolt,plug,flush,loop)
         # Service points, hard lines, radiator support and bulkhead.
         case(tank,(.373,-1.39,.773),(.11,.119,.149))
         case(tank,(.373,-1.39,.809),(.118,.126,.009),.004)
@@ -407,34 +476,18 @@ class EngineBay:
         cap(-.594,-1.96,.774,.036)
         pipe(steel,.007,(-.315,-1.87,.563),(-.34,-1.88,.689),(-.327,-1.918,.788))
         tube(yellow,[(-.327+.024*cos(i*tau/20),-1.918,.793+.024*sin(i*tau/20)) for i in range(21)],.006)
-        pipe(rubber,.025,(.177,-1.963,.626),(.211,-2.058,.742),(.138,-2.186,.712),(.135,-2.215,.664))
         for s in (-1,1):
-            for j in range(3):
-                x=s*(.355+.018*j)
-                pipe(steel,.005,(x,-1.59,.608),(x,-1.48,.779),(x,-1.262,.8+j*.025),(s*.14,-1.244,.81+j*.026))
-            pipe(rubber,.015,(s*.665,-1.546,.811),(s*.534,-1.24,.816),(s*.19,-1.238,.805),(s*.16,-1.365,.663))
-            bolt(s*.628,-1.43,.898,.015)
+            bolt(s*.628,-1.43,.898,.015,stud=True)
             loop(dark,(s*.629,-1.432,.897),.054,.004)
             loop(steel,(s*.628,-1.43,.907),.022,.003)
-            for x,y,z in ((.616,-1.534,.888),(.557,-1.36,.907),(.708,-1.348,.904)):
-                bolt(x*s,y,z,.007)
+            # The three stud seats now belong to the fixed tower in BL5.Unibody.
             case(dark,(s*.622,-1.328,.895),(.056,.157,.021))
             bolt(s*.622,-1.359,.908)
             box(rubber,(s*.477,-2.093,.683),(.04,.04,.031))
-        for x in (.061,.277,-.381):bolt(x,-2.205,.747)
+        for x in (.061,-.381):bolt(x,-2.205,.747)
         for j in range(24):
             box(dark,(-.37+j*.032,-2.186,.736),(.016,.03,.008))
         case(plastic,(0,-1.223,.745),(.97,.038,.238))
-        # Clipped cross-car wiring loom on the firewall.
-        for s in (-1,1):
-            pipe(braid,.013,(s*.14,-1.29,.841),(s*.197,-1.261,.872),
-                 (s*.351,-1.26,.875),(s*.481,-1.29,.869),(s*.505,-1.539,.774))
-            for x in (.242,.306,.4):
-                collar(rubber,(s*x,-1.264,.873),(1,0,0),.016,.015,10)
-                case(dark,(s*x,-1.245,.859),(.017,.041,.039),.004)
-            for y in (-1.5,-1.45):
-                case(dark,(s*.373,y,.805),(.076,.016,.028),.004)
-                bolt(s*.374,y,.82,.005)
         flush('Cooling circuit and bulkhead')
 
         # Unit-length meshes along +Z, placed by the linkage in hood.rs.
@@ -459,7 +512,14 @@ class EngineBay:
             assert heights,(x,y)
             return x,y,min(heights)-drop
 
+        # Sample the closed hood above the front rail and fin pack.
+        for x in (-.22,-.17,0,.17,.22):
+            for y in (-1.49,-1.45,-1.4):
+                assert skin(x,y)[2] > .927, (x,y,skin(x,y))
         # Form shallow relief along the diagonals of the acoustic blanket.
+        import scoop
+        scoop.build(skin,self.paint,plastic,rubber,steel,quad,box,tube,cyl,batches)
+        flush('GT hood scoop')
         rows=[]
         for j in range(29):
             y=-1.395-j*.025
@@ -470,9 +530,12 @@ class EngineBay:
                 step=max(0,1-(16-abs(i))*.6,1-min(j,28-j)*.6)
                 row.append(skin(w*i/16,y,.021-.009*max(rib,step)))
             if rows:
-                for i in range(32):quad(self.felt,rows[-1][i],rows[-1][i+1],row[i+1],row[i])
+                for i in range(32):
+                    if j<=13 and 10<=i<22:continue
+                    quad(self.felt,rows[-1][i],rows[-1][i+1],row[i+1],row[i])
             rows.append(row)
-        for edge in [rows[0],rows[-1],*[ [row[i] for row in rows] for i in (0,-1)]]:
+        notch=[row[10] for row in rows[:13]]+rows[13][10:23]+[row[22] for row in rows[12::-1]]
+        for edge in [rows[0][:11],notch,rows[0][22:],rows[-1],*[ [row[i] for row in rows] for i in (0,-1)]]:
             tube(rubber,edge,.008)
         for j in (2,14,26):
             for i in (2,10,22,30):

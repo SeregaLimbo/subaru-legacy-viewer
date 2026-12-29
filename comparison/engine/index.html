@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BL5 · Механизмы</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vw;max-width:1640px;background:#101316;color:#f1f3f5;font:16px/1.45 system-ui}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+small,footer,button span{color:#adb9c6}strong,button[aria-current=true] span{color:#ffb770}
+header{margin-bottom:20px;letter-spacing:.08em}main{display:grid;grid-template-columns:1fr minmax(270px,24%);gap:22px}
+figure,h1{margin:0}figure{min-width:0}img{display:block;width:100%;border-radius:8px;cursor:zoom-in}
+h1{font-size:clamp(20px,2vw,34px);font-weight:550;letter-spacing:-.03em}
+nav{display:flex;flex-direction:column;gap:4px;max-height:calc(42vw + 76px);overflow:auto;scrollbar-color:#55606c transparent}
+button,a{color:inherit;font:inherit}button{background:#1b2025;border:0;border-radius:6px;cursor:pointer;text-align:left;padding:12px 15px}
+button:hover{background:#2c343c}button[aria-current=true]{background:#39302a;box-shadow:inset 3px 0 #ffb770}
+button span{display:inline-block;font:13px monospace;margin-right:12px}
+.row{margin-top:16px}footer{margin-top:22px;border-top:1px solid #34393e;padding-top:16px;font-size:14px}
+@media(max-width:850px){main{grid-template-columns:1fr}nav{max-height:36vh}header small{display:none}header{margin:10px 0}}
+</style>
+<header><b>LEGACY B4 &nbsp; / &nbsp; <strong>2.0 GT</strong></b><small>BL5 &nbsp; · &nbsp; КАДРЫ ИЗ ПРОСМОТРЩИКА</small><output></output></header>
+<main><figure><a id="zoom" target="_blank"><img alt=""></a>
+<div class="row"><h1></h1><div><button id="prev" aria-label="Назад">←</button> <button id="next" aria-label="Вперёд">→</button></div></div>
+<div class="row"><small id="hint"></small><a id="asset" download></a></div>
+</figure><nav aria-label="Узлы автомобиля"></nav></main>
+<footer>Нажмите на кадр для просмотра в полном размере. Листайте стрелками клавиатуры.<a href="../../README.md">Управление и сборка</a></footer>
+<script>
+const shots=[
+['lift-overview','Днище BL5 2.0 GT','D','car'],
+['lift-bare','Ходовая без кузова','D → Z','running-gear'],
+['lift-front','Передняя подвеска','D → 2','front-suspension'],
+['lift-strut','Правый передний узел','D → Z → 3','front-suspension'],
+['lift-spring','Пружина и амортизатор','D → Z → 0','front-suspension'],
+['lift-gearbox','Пятиступенчатая МКПП','D → 4','gearbox'],
+['lift-case','Корпус коробки и опора','D → Z → 4','gearbox'],
+['lift-shaft','Кардан и резонатор','D → 5','propeller-shaft'],
+['lift-joint','Крестовина и подвесной','D → Z → 0 → Tab','propeller-shaft'],
+['lift-rear','Задняя подвеска','D → 6','rear-suspension'],
+['lift-links','Рычаги и ступица','D → Z → 7','rear-suspension'],
+['lift-axle','Задняя полуось','D → Z → 0 → Tab → Tab','rear-suspension'],
+['lift-differential','Задний редуктор','D → Z → 8','rear-drive'],
+['lift-exhaust','Выпуск и глушители','D → 9','exhaust-system'],
+['boot-open','Багажник BL5','U','car'],
+['boot-partial','Крышка в движении','U','car'],
+['boot-cargo','Обшивка и плафон','U','car'],
+['boot-liner','Крышка изнутри','U','car'],
+['boot-hinge','Петля и жгут проводки','U','car'],
+['boot-catch','Поворотная защёлка','U','car'],
+['boot-lock','Скоба замка и порог','U','car'],
+['boot-floor','Поднятый пол','Y','car'],
+['boot-tools','Лоток в запасном колесе','Y','car'],
+['boot-jack','Домкрат и инструмент','Y','car'],
+['boot-spare','Запаска без лотка','I','car'],
+['boot-closed','Закрытая крышка','U → U','car'],
+['door-all','Четыре двери','O','car'],
+['door-outside','Ход наружной ручки','F1','car'],
+['door-inside','Внутренняя ручка','C → F1','car'],
+['door-front','Водительская дверь','F1','car'],
+['door-card','Подлокотник и клавиши','F1','car'],
+['door-rear','Задняя правая дверь','F3','car'],
+['door-lock','Замок передней двери','F1','car'],
+['door-striker','Ответная скоба','O','car'],
+['door-hinge','Петля со снятой панелью','--door-check','car'],
+['door-driver','Вид в салон','F1','car'],
+['door-side','Правый борт','O','car'],
+['door-left','Левый борт','O','car'],
+['door-closed','Закрытые двери','O → O','car'],
+['cabin-driver','За рулём · BL5','C → 1','car'],
+['cabin-radio','Аудиосистема и климат','C → 3','car'],
+['cabin-gauges','Комбинация приборов','C → 2','car'],
+['cabin-running','Тахометр при работающем моторе','C → 2 → E → ↑','car'],
+['cabin-seats','Водительское кресло','C → 4','car'],
+['cabin-belt','Пристёгнутый ремень','C → 4 → K','car'],
+['cabin-pedals','Педали и коврик','C → 5','car'],
+['cabin-manual','Тоннель и рычаг 5МТ','C → 6','car'],
+['cabin-door','Управление стёклами','C → 7','car'],
+['cabin-wide','Вид со второго ряда','C → 8','car'],
+['bay-overview','Под капотом · 2.0 GT','Клик по капоту → F → H','car'],
+['bay-intake','Коллектор и вакуумные линии','F → колесо мыши','car'],
+['bay-turbo','Впуск и управление наддувом','F → ПКМ → колесо мыши','car'],
+['bay-front','Генератор и магистрали','F → ПКМ → колесо мыши','car'],
+['bay-loom','Жгуты и топливная рампа','F → ПКМ → колесо мыши','car'],
+['bay-power','Аккумулятор и блок предохранителей','F → ПКМ → колесо мыши','car'],
+['ej-internals','Механизмы EJ20','M → 3','ej20'],
+['ej-rings','Поршень и кольца','M → 0 → X','piston'],
+['ej-valve','Клапан и стаканчик','M → 0 → Tab → X','intake-valve'],
+['ej-crank','Кривошипный механизм','M → 4','crankshaft'],
+['ej-rod','Шатун и вкладыши','M → 0 → Tab × 3 → X','rod'],
+['ej-piston','Поршень в сборе','M → 0','piston'],
+['ej-cams','Привод ГРМ','M → 2','timing-belt'],
+['ej-complete','Двигатель в сборе','M → 1','ej20'],
+['ej-plug','Свеча зажигания','M → 0 → Tab × 2 → X','spark-plug'],
+['ej-injector','Форсунка','M → 0 → Tab × 4 → X','injector'],
+['ej-coil','Катушка зажигания','M → 0 → Tab × 5 → X','coil'],
+['ej-throttle','Дроссельная заслонка','M → 0 → Tab × 6 → X','throttle'],
+['ej-filter','Масляный фильтр','M → 0 → Tab × 7 → X','filter'],
+['ej-turbo','Турбокомпрессор','M → 5','turbo'],
+['ej-impeller','Крыльчатки турбины','M → 5 → X','turbo'],
+['ej-alternator','Генератор','M → 6','alternator'],
+['ej-stator','Обмотки генератора','M → 6 → X','alternator'],
+['ej-clutch','Сцепление','M → 7','clutch'],
+['ej-disc','Ведомый диск','M → 7 → X','clutch'],
+['ej-starter','Стартер','M → 8','starter'],
+['ej-armature','Якорь стартера','M → 8 → X','starter'],
+['ej-cooling','Радиатор','M → 9','radiator'],
+['ej-fans','Вентиляторы','M → 9 → X','fan'],
+['ej-brake-assembled','Передний тормоз','M → 0 → Tab × 8','front-brake'],
+['ej-brake','Диск и суппорт','M → 0 → Tab × 8 → X','front-brake'],
+['ej-bearing','Подшипник ступицы','M → 0 → Tab × 9 → X','wheel-bearing'],
+['bay','Под капотом','Клик по капоту → F','car'],
+['closed','Кузов BL5','R','car']
+];
+const $=q=>document.querySelector(q),num=i=>String(i+1).padStart(2,'0');
+let active=0;
+function show(i){
+ active=(i+shots.length)%shots.length;
+ const [name,label,hint,file]=shots[active];
+ $('img').src=$('#zoom').href=name+'.jpg';
+ $('img').alt=$('h1').textContent=label;
+ $('output').textContent=num(active)+' / '+shots.length;
+ $('#hint').textContent='Клавиши после запуска · '+hint;
+ $('#asset').textContent=file+'.glb ↓';
+ $('#asset').href='../../'+(['car','ej20'].includes(file)?'assets/':'assemblies/')+file+'.glb';
+ const rows=$('nav').children;
+ for(const b of rows)b.setAttribute('aria-current',String(b===rows[active]));
+ $('nav').scrollTop=rows[active].offsetTop-rows[0].offsetTop-$('nav').clientHeight/2+22;
+ history.replaceState(null,'','#'+name);
+}
+shots.forEach(([name,label],i)=>{
+ const b=document.createElement('button');
+ b.innerHTML='<span>'+num(i)+'</span>'+label;
+ b.onclick=()=>show(i);
+ $('nav').append(b);
+});
+$('#prev').onclick=()=>show(active-1);
+$('#next').onclick=()=>show(active+1);
+document.onkeydown=e=>{if(e.key==='ArrowRight')show(active+1);if(e.key==='ArrowLeft')show(active-1)};
+show(Math.max(0,shots.findIndex(s=>s[0]===location.hash.slice(1))));
+</script></html>

@@ -94,6 +94,8 @@ pub fn identify(
 }
 
 pub fn animate(
+    cabin:Res<crate::cockpit::Cabin>,
+    inspection: Res<crate::engine::Inspection>,
     time: Res<Time>,
     mut state: ResMut<Service>,
     hood: Res<Hood>,
@@ -108,15 +110,15 @@ pub fn animate(
         let v = v.clamp(0., 1.);
         v * v * (3. - 2. * v)
     };
-    // Lift clear of the fender, pass in front of the hood support, then
-    // lower to the rotating deck. Coordinates are in the GLB's Z-up frame.
+    // Leave the tray vertically before crossing the apron. Move forward
+    // clear of the hood strut before moving outboard (GLB Z-up).
     for (part, mut tr, mut visibility) in &mut nodes {
         match part {
             Part::Battery => {
                 tr.translation = Vec3::new(
-                    0.78 * ease((t - 0.31) / 0.38),
-                    -0.25 * ease(t / 0.32) + 0.59 * ease((t - 0.53) / 0.25),
-                    0.53 * ease(t / 0.35) - (0.53 + 0.6205 + 0.0254) * ease((t - 0.66) / 0.34),
+                    0.78 * ease((t - 0.39) / 0.28),
+                    -0.23 * ease((t - 0.23) / 0.16) + 0.558 * ease((t - 0.59) / 0.22),
+                    0.42 * ease(t / 0.26) - (0.42 + 0.6205 + 0.0254) * ease((t - 0.68) / 0.32),
                 );
             }
             Part::Leads => {
@@ -139,7 +141,9 @@ pub fn animate(
             mat.0 = wanted.clone();
         }
     }
-    let label = if state.moving() {
+    let label = if cabin.active || inspection.active {
+        ""
+    } else if state.moving() {
         if state.removed {
             "Removing battery..."
         } else {
